@@ -115,35 +115,20 @@ El backend detectará de forma automática la ausencia del archivo `.env` y **ge
 
 ---
 
-## ⚙️ Personalización de Credenciales (Opcional)
+## ⚙️ Personalización de Credenciales (100% Desde la Interfaz Web)
 
-Si más adelante deseas probar el checkout utilizando **tus propias credenciales** de desarrollador de PayPal (Sandbox o Producción/Live), simplemente edita el archivo `.env` que se autogeneró en la raíz, o copia la plantilla de ejemplo:
+¡No necesitas abrir ningún editor de texto ni modificar manualmente archivos de configuración! Si deseas probar el checkout utilizando **tus propias credenciales** de desarrollador de PayPal (Sandbox o Live):
 
-```bash
-cp .env.example .env
-```
+1. Abre la interfaz web en tu navegador (`http://localhost:3000`).
+2. Haz clic en el botón **CREDS** en la barra de control superior.
+3. Introduce tus credenciales de Sandbox y/o Live (Client ID, Client Secret, Merchant ID y Customer ID).
+4. Haz clic en **Save**.
 
-Y define tus variables dentro de tu `.env`:
-```ini
-# PayPal Sandbox credentials (reemplaza con las tuyas)
-SANDBOX_CLIENT_ID=tu_sandbox_client_id
-SANDBOX_CLIENT_SECRET=tu_sandbox_client_secret
-SANDBOX_API_BASE=https://api-m.sandbox.paypal.com
-SANDBOX_MERCHANT_ID=tu_sandbox_merchant_id
-
-# PayPal Live credentials
-LIVE_CLIENT_ID=tu_live_client_id
-LIVE_CLIENT_SECRET=tu_live_client_secret
-LIVE_API_BASE=https://api-m.paypal.com
-LIVE_MERCHANT_ID=tu_live_merchant_id
-
-# Servidor Local
-PORT=3000
-CUSTOMER_ID=comprador-demo-2026
-```
+El frontend enviará esta configuración de forma segura a tu servidor local, el cual **reescribirá y actualizará automáticamente el archivo `.env` por ti**, aplicará los cambios en memoria al instante y recargará la interfaz web con tus propias credenciales listas para operar.
 
 > [!WARNING]
-> NUNCA subas o expongas el archivo `.env` a repositorios públicos de Git. Este archivo ya se encuentra listado y protegido dentro del archivo `.gitignore`.
+> Recuerda que el archivo `.env` autogenerado almacena localmente estas credenciales. NUNCA expongas o subas este archivo a repositorios públicos de GitHub. El archivo ya se encuentra protegido de forma segura dentro del `.gitignore`.
+
 
 
 ---
