@@ -48,7 +48,7 @@ sequenceDiagram
 
     Note over Comprador: Comprador ingresa su tarjeta y da clic en "Pagar"
 
-    rect rgb(240, 248, 255)
+    rect rgba(0, 112, 186, 0.15)
         Note over Comprador, PayPal: 14. Set Transaction Context (STC) - No bloqueante
         Comprador->>Server: PUT /api/stc (env, cmid, additionalData)
         activate Server
