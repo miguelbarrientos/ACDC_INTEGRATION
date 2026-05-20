@@ -96,25 +96,36 @@ sequenceDiagram
 
 ---
 
-## 📥 Instalación y Configuración
+## 📥 Instalación y Configuración (Zero-Config)
 
-### 1. Clonar e Instalar Dependencias
-Instala los paquetes necesarios en el directorio raíz del proyecto:
+El proyecto está diseñado con un enfoque de **Configuración Cero** para que cualquier desarrollador pueda probarlo en menos de un minuto:
+
+### 1. Instalar Dependencias
+Instala los paquetes necesarios en el directorio raíz:
 ```bash
 npm install
 ```
 
-### 2. Variables de Entorno y Configuración Automática
-Al ejecutar el servidor por primera vez, este detectará la ausencia de un archivo `.env` y generará automáticamente uno con credenciales de demostración seguras para pruebas en el entorno de **Sandbox**.
+### 2. ¡Iniciar y Listo! 🚀
+No necesitas crear ni configurar ningún archivo `.env` para empezar. Al ejecutar el servidor por primera vez:
+```bash
+npm start
+```
+El backend detectará de forma automática la ausencia del archivo `.env` y **generará uno nuevo de manera automática** con credenciales de Sandbox seguras y listas para usar.
 
-Si deseas pre-configurarlo manualmente, copia la plantilla e introduce tus credenciales reales:
+---
+
+## ⚙️ Personalización de Credenciales (Opcional)
+
+Si más adelante deseas probar el checkout utilizando **tus propias credenciales** de desarrollador de PayPal (Sandbox o Producción/Live), simplemente edita el archivo `.env` que se autogeneró en la raíz, o copia la plantilla de ejemplo:
+
 ```bash
 cp .env.example .env
 ```
 
-Define las siguientes variables clave dentro de tu `.env`:
+Y define tus variables dentro de tu `.env`:
 ```ini
-# PayPal Sandbox credentials (demo - reemplaza con las tuyas)
+# PayPal Sandbox credentials (reemplaza con las tuyas)
 SANDBOX_CLIENT_ID=tu_sandbox_client_id
 SANDBOX_CLIENT_SECRET=tu_sandbox_client_secret
 SANDBOX_API_BASE=https://api-m.sandbox.paypal.com
@@ -132,7 +143,8 @@ CUSTOMER_ID=comprador-demo-2026
 ```
 
 > [!WARNING]
-> NUNCA subas o expongas el archivo `.env` a repositorios públicos de Git. Este archivo ya se encuentra listado en `.gitignore`.
+> NUNCA subas o expongas el archivo `.env` a repositorios públicos de Git. Este archivo ya se encuentra listado y protegido dentro del archivo `.gitignore`.
+
 
 ---
 
