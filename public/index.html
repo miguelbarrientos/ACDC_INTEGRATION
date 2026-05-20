@@ -37,13 +37,23 @@
 
       <div class="env-field">
         <span class="env-field-label">Neg Test</span>
-        <div class="env-toggle" role="radiogroup" aria-label="Negative testing mode">
-          <input type="radio" id="neg-none" name="neg-test" value="none" checked>
-          <label for="neg-none" class="env-pill">NO</label>
-          <input type="radio" id="neg-decline" name="neg-test" value="INSTRUMENT_DECLINED">
-          <label for="neg-decline" class="env-pill">Issuer</label>
-          <input type="radio" id="neg-refuse" name="neg-test" value="TRANSACTION_REFUSED">
-          <label for="neg-refuse" class="env-pill">Risk</label>
+        <div class="neg-test-select-wrapper" id="neg-test-control">
+          <button id="neg-test-button" class="env-select-button" type="button" aria-haspopup="listbox" aria-expanded="false">
+            <span id="neg-test-label">NO</span>
+            <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
+              <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div id="neg-test-menu" class="neg-test-menu" role="listbox" hidden>
+            <button type="button" class="neg-test-option" role="option" data-value="none" aria-selected="true">NO</button>
+            <button type="button" class="neg-test-option" role="option" data-value="INSTRUMENT_DECLINED" aria-selected="false">Issuer decline</button>
+            <button type="button" class="neg-test-option" role="option" data-value="TRANSACTION_REFUSED" aria-selected="false">Risk decline</button>
+          </div>
+          <select id="neg-test-select" class="neg-test-native-select" aria-hidden="true" tabindex="-1">
+            <option value="none">NO</option>
+            <option value="INSTRUMENT_DECLINED">Issuer decline</option>
+            <option value="TRANSACTION_REFUSED">Risk decline</option>
+          </select>
         </div>
       </div>
 
@@ -157,6 +167,30 @@
             </button>
           </div>
 
+          <!-- Editor del payload que se enviará al crear la orden. -->
+          <div id="payload-accordion" class="payload-accordion">
+            <div class="payload-accordion-header" id="payload-hdr">
+              <span class="payload-accordion-title">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style="color: var(--pp-blue);">
+                  <path d="M10 1H4C2.9 1 2 1.9 2 3V13C2 14.1 2.9 15 4 15H12C13.1 15 14 14.1 14 13V5L10 1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <path d="M10 1V5H14" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+                Order Payload (JSON)
+              </span>
+              <label class="payload-toggle-switch" title="Usar JSON personalizado para crear la orden">
+                <span>Use custom JSON</span>
+                <input type="checkbox" id="use-custom-payload">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="payload-accordion-content">
+              <div class="payload-textarea-container">
+                <textarea id="payload-editor" class="payload-textarea" spellcheck="false" autocomplete="off" placeholder="Esperando inicialización..."></textarea>
+                <div id="payload-error-msg" class="payload-error-msg"></div>
+              </div>
+            </div>
+          </div>
+
           <div class="payment-summary" aria-live="polite">
             <span>Selected plan</span>
             <strong id="summary-plan">Single payment</strong>
@@ -174,11 +208,25 @@
         <section id="result" class="result" aria-live="polite"></section>
       </div>
 
-      <aside class="logs" aria-label="API and client logs">
+      <aside class="logs" aria-label="API and client logs" id="aside-logs">
         <div class="logs-header">
           <h2>API / Client logs</h2>
-          <button id="clear-logs-button" type="button">Clear</button>
+          <div class="logs-header-buttons">
+            <button id="export-logs-button" type="button">Export</button>
+            <button id="clear-logs-button" type="button">Clear</button>
+          </div>
         </div>
+
+        <!-- Filtros de la consola de logs. -->
+        <div class="log-filters" id="log-filters-container">
+          <button type="button" class="filter-pill active" data-filter="all">All</button>
+          <button type="button" class="filter-pill" data-filter="stc">STC</button>
+          <button type="button" class="filter-pill" data-filter="fraudnet">Fraudnet</button>
+          <button type="button" class="filter-pill" data-filter="threeds">3DS</button>
+          <button type="button" class="filter-pill" data-filter="orders">Orders</button>
+          <button type="button" class="filter-pill" data-filter="vault">Vault</button>
+        </div>
+
         <div id="log-stream" class="log-stream">
           <div class="empty-logs">PayPal API calls will appear here. Click each entry to expand request and response.</div>
         </div>
@@ -271,5 +319,7 @@
   </div>
 
   <script src="/app.js" defer></script>
+  <!-- Botón flotante para activar el tour guiado. -->
+  <button id="tour-trigger-btn" class="tour-trigger-btn" title="Iniciar Tour de Arquitectura">?</button>
 </body>
 </html>

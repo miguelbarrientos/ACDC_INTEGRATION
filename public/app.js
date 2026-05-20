@@ -13,6 +13,10 @@
     const FRAUDNET_LIB_URL = 'https://c.paypal.com/da/r/fb.js';
     const FRAUDNET_CONFIG_SCRIPT_ID = 'paypal-fraudnet-config';
     const FRAUDNET_LIB_SCRIPT_ID = 'paypal-fraudnet-lib';
+    const ALLOWED_NEGATIVE_TEST_CODES = new Set([
+      'INSTRUMENT_DECLINED',
+      'TRANSACTION_REFUSED'
+    ]);
     // Datos demo del comprador para el payload de Create Order.
     // En producción estos valores deben venir del perfil del usuario autenticado.
     const BUYER = {
@@ -49,7 +53,9 @@
       sdkScriptId: 'paypal-sdk-script',
       sdkLoadGeneration: 0,    // Contador que invalida callbacks de cargas anteriores del SDK
       customerId: DEFAULT_CUSTOMER_ID, // customer.id estable del comprador para Vault
-      isResetting: false       // Flag para evitar reinicializaciones concurrentes
+      isResetting: false,      // Flag para evitar reinicializaciones concurrentes
+      logsHistory: [],         // Historial estructurado para filtros y exportación
+      activeLogFilter: 'all'   // Filtro de logs activo ('all', 'stc', 'fraudnet', 'threeds', 'orders', 'vault')
     };
 
     /* ============================================================
@@ -83,9 +89,15 @@
     }
 
     function getNegativeTestMode() {
-      const checked = document.querySelector('input[name="neg-test"]:checked');
-      const v = checked && checked.value;
-      return v === 'INSTRUMENT_DECLINED' || v === 'TRANSACTION_REFUSED' ? v : 'none';
+      const select = $('#neg-test-select');
+      const value = select ? select.value : 'none';
+      return ALLOWED_NEGATIVE_TEST_CODES.has(value) ? value : 'none';
+    }
+
+    function labelForNegativeTest(value) {
+      if (value === 'INSTRUMENT_DECLINED') return 'Issuer decline';
+      if (value === 'TRANSACTION_REFUSED') return 'Risk decline';
+      return 'NO';
     }
 
     // Devuelve el header PayPal-Mock-Response para simular declines en Sandbox.
@@ -298,8 +310,42 @@
       }
       const ts = new Date().toLocaleTimeString('en-US');
 
+      // Categoría de consola usada por los filtros de logs.
+      let category = 'orders';
+      const endpointStr = String(endpoint || '').toLowerCase();
+      const methodStr = String(method || '').toLowerCase();
+      if (endpointStr.includes('risk/transaction-contexts') || endpointStr.includes('/api/stc') || methodStr === 'stc') {
+        category = 'stc';
+      } else if (endpointStr.includes('fb.js') || endpointStr.includes('c.paypal.com') || endpointStr.includes('fraudnet') || methodStr === 'script') {
+        category = 'fraudnet';
+      } else if (methodStr === '3ds' || endpointStr.includes('confirm-payment-source') || endpointStr.includes('three-d-secure') || endpointStr.includes('threeds')) {
+        category = 'threeds';
+      } else if (endpointStr.includes('/v3/vault') || endpointStr.includes('/api/vault') || methodStr === 'vault') {
+        category = 'vault';
+      } else if (endpointStr.includes('/v2/checkout/orders') || endpointStr.includes('/api/orders')) {
+        category = 'orders';
+      }
+
+      // Se conserva una copia sanitizada para exportar la sesión.
+      state.logsHistory.push({
+        timestamp: ts,
+        category,
+        method,
+        endpoint,
+        request: maskSecrets(request),
+        response: error ? null : maskSecrets(response),
+        error: error ? (error.message || String(error)) : null,
+        status: code
+      });
+
       const entry = document.createElement('article');
       entry.className = 'log-entry';
+      entry.dataset.category = category;
+      // Respeta el filtro activo cuando llega un log nuevo.
+      if (state.activeLogFilter !== 'all' && category !== state.activeLogFilter) {
+        entry.style.display = 'none';
+      }
+
       entry.innerHTML = `
         <div class="log-head" role="button" tabindex="0" aria-expanded="false">
           <span class="toggle-arrow" aria-hidden="true">
@@ -391,7 +437,44 @@
     }
 
     function clearLogs() {
+      state.logsHistory = [];
       $('#log-stream').innerHTML = '<div class="empty-logs">PayPal API calls will appear here. Click each entry to expand request and response.</div>';
+      filterLogs('all');
+    }
+
+    // Filtrado en caliente de logs por etapa del flujo.
+    function filterLogs(filter) {
+      state.activeLogFilter = filter;
+      document.querySelectorAll('#log-filters-container .filter-pill').forEach(pill => {
+        pill.classList.toggle('active', pill.dataset.filter === filter);
+      });
+      document.querySelectorAll('.log-entry').forEach(entry => {
+        if (filter === 'all' || entry.dataset.category === filter) {
+          entry.style.display = 'block';
+        } else {
+          entry.style.display = 'none';
+        }
+      });
+    }
+
+    // Exporta el historial visible de la sesión como JSON.
+    function exportLogs() {
+      if (!state.logsHistory.length) {
+        showNotification('No logs to export. Run some transactions first.', 'warning');
+        return;
+      }
+      const dataStr = JSON.stringify(state.logsHistory, null, 2);
+      const exportFileDefaultName = `acdc-demo-logs-${Date.now()}.json`;
+      const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const linkElement = document.createElement('a');
+      linkElement.setAttribute('href', url);
+      linkElement.setAttribute('download', exportFileDefaultName);
+      document.body.appendChild(linkElement);
+      linkElement.click();
+      linkElement.remove();
+      URL.revokeObjectURL(url);
+      showNotification('Logs exported successfully!', 'success');
     }
 
     async function serverRequest({ method = 'GET', endpoint, body, logMethod = method, logEndpoint = endpoint, logRequest }) {
@@ -485,9 +568,11 @@
       if (!raw) return '';
       try {
         const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        return parsed.mock_application_codes || '';
+        const code = parsed.mock_application_codes || '';
+        return ALLOWED_NEGATIVE_TEST_CODES.has(code) ? code : '';
       } catch (_) {
-        return String(raw);
+        const code = String(raw);
+        return ALLOWED_NEGATIVE_TEST_CODES.has(code) ? code : '';
       }
     }
 
@@ -831,10 +916,81 @@
       return payload;
     }
 
+    function buildActiveOrderPayload() {
+      if (state.selectedCardToken) {
+        return buildSavedCardOrderPayload(
+          state.selectedCardToken,
+          readInstallmentFromSelect($('#saved-card-installments-select'))
+        );
+      }
+      return buildNewCardOrderPayload();
+    }
+
+    function setPayloadEditorError(message) {
+      const textarea = $('#payload-editor');
+      const errMsg = $('#payload-error-msg');
+      if (textarea) textarea.classList.add('invalid');
+      if (errMsg) {
+        errMsg.textContent = message;
+        errMsg.classList.add('visible');
+      }
+      $('#payload-accordion')?.classList.add('is-open');
+    }
+
+    function clearPayloadEditorError() {
+      const textarea = $('#payload-editor');
+      const errMsg = $('#payload-error-msg');
+      if (textarea) textarea.classList.remove('invalid');
+      if (errMsg) {
+        errMsg.classList.remove('visible');
+        errMsg.textContent = '';
+      }
+    }
+
+    function readPayloadFromEditor() {
+      const textarea = $('#payload-editor');
+      if (!textarea) return buildActiveOrderPayload();
+
+      try {
+        const payload = JSON.parse(textarea.value.trim());
+        clearPayloadEditorError();
+        return payload;
+      } catch (error) {
+        setPayloadEditorError(`JSON Error: ${error.message}`);
+        setLoading(false);
+        showNotification('Invalid JSON payload. Please check the editor for syntax errors.', 'error');
+        throw error;
+      }
+    }
+
+    function getOrderPayload() {
+      return $('#use-custom-payload')?.checked
+        ? readPayloadFromEditor()
+        : buildActiveOrderPayload();
+    }
+
+    // Mantiene el editor JSON sincronizado con el payload de la orden activa.
+    function updatePayloadEditor({ force = false } = {}) {
+      const checkbox = $('#use-custom-payload');
+      const textarea = $('#payload-editor');
+      if (!textarea) return;
+      if (checkbox && checkbox.checked && !force) return; // No machacar el input manual del usuario
+
+      const payload = buildActiveOrderPayload();
+      textarea.value = JSON.stringify(payload, null, 2);
+      clearPayloadEditorError();
+    }
+
+    function resetPayloadEditorForOrderChange() {
+      updatePayloadEditor({ force: true });
+    }
+
     async function createOrderForNewCard() {
       if (!state.currentRequestId) startTransactionRequest();
       await callSTC();
-      const payload = buildNewCardOrderPayload();
+
+      const payload = getOrderPayload();
+
       const data = await paypalRequest('/v2/checkout/orders', {
         method: 'POST',
         body: JSON.stringify(payload)
@@ -1125,10 +1281,12 @@
           $('#card-form').style.display = state.selectedCardToken ? 'none' : 'grid';
           $('#saved-card-installments').classList.toggle('show', Boolean(state.selectedCardToken));
           $('#saved-card-pay-button').style.display = state.selectedCardToken ? 'flex' : 'none';
+          resetPayloadEditorForOrderChange();
 
           if (state.selectedCardToken) {
             try {
               await loadSavedCardFinancingOptions(state.selectedCardToken);
+              resetPayloadEditorForOrderChange();
             } catch (error) {
               showNotification(`Could not load installments for saved card: ${error.message}`, 'warning');
             }
@@ -1149,8 +1307,7 @@
       try {
         startTransactionRequest();
         await callSTC();
-        const installment = readInstallmentFromSelect($('#saved-card-installments-select'));
-        const payload = buildSavedCardOrderPayload(state.selectedCardToken, installment);
+        const payload = getOrderPayload();
         const order = await paypalRequest('/v2/checkout/orders', {
           method: 'POST',
           // Tarjeta recordada = single step capture: el negative testing
@@ -1562,18 +1719,179 @@
       state.currentRequestId = '';
       state.cmid = generateCMID();
       state.selectedCardToken = '';
-      $('#vault').checked = false;
 
       try {
         await getSdkInit({ force: true });
         loadFraudnet(state.cmid);
         await loadPayPalSdk();
+        resetPayloadEditorForOrderChange();
         showNotification('Flow restarted with the selected configuration.', 'info');
       } catch (error) {
         showNotification(`Could not initialize the demo: ${error.message}`, 'error');
       } finally {
         state.isResetting = false;
       }
+    }
+
+    // Tour guiado de arquitectura y flujo de la demo.
+    const tourSteps = [
+      {
+        target: '#env-bar',
+        title: 'Control Panel & Sandbox Settings',
+        body: 'Here you can toggle Sandbox/Live, select 3DS modes (Risk vs Merchant Initiated), choose Sandbox decline codes to simulate errors, and change the amount.'
+      },
+      {
+        target: '#card-form',
+        title: 'PCI SAQ-A Secure Card Fields',
+        body: 'These fields are loaded dynamically inside secure iFrames directly from PayPal. Card data never touches your server, ensuring complete security isolation.'
+      },
+      {
+        target: '#payload-accordion',
+        title: 'Hot-Payload JSON Editor',
+        body: 'Turn on "Custom JSON" to customize the exact Orders creation body. Features real-time syntax checking so you can safely test edge cases on the fly.'
+      },
+      {
+        target: '#aside-logs',
+        title: 'Live API Log Console',
+        body: 'Watch all requests, STC context updates, Fraudnet tags, and 3DS parameters stream in real-time. Filter by category or export the session trace to JSON.'
+      }
+    ];
+
+    let currentTourStep = 0;
+    let tourOverlay = null;
+    let tourTooltip = null;
+
+    function startTour() {
+      currentTourStep = 0;
+      createTourOverlayAndTooltip();
+      showTourStep(0);
+    }
+
+    function exitTour() {
+      if (tourOverlay) {
+        tourOverlay.remove();
+        tourOverlay = null;
+      }
+      if (tourTooltip) {
+        tourTooltip.remove();
+        tourTooltip = null;
+      }
+      document.querySelectorAll('.tour-highlighted').forEach(el => {
+        el.classList.remove('tour-highlighted');
+      });
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleTourKeydown);
+    }
+
+    function createTourOverlayAndTooltip() {
+      exitTour();
+      document.body.style.overflow = 'hidden';
+
+      tourOverlay = document.createElement('div');
+      tourOverlay.className = 'tour-overlay';
+      tourOverlay.addEventListener('click', exitTour);
+      document.body.appendChild(tourOverlay);
+
+      tourTooltip = document.createElement('div');
+      tourTooltip.className = 'tour-tooltip';
+      tourTooltip.addEventListener('click', handleTourClick);
+      document.body.appendChild(tourTooltip);
+      window.addEventListener('keydown', handleTourKeydown);
+    }
+
+    function handleTourClick(event) {
+      const button = event.target.closest('[data-tour-action]');
+      if (!button) return;
+      const action = button.dataset.tourAction;
+      if (action === 'skip' || action === 'finish') {
+        exitTour();
+      } else if (action === 'back') {
+        showTourStep(currentTourStep - 1);
+      } else if (action === 'next') {
+        showTourStep(currentTourStep + 1);
+      }
+    }
+
+    function handleTourKeydown(event) {
+      if (!tourTooltip) return;
+      if (event.key === 'Escape') {
+        exitTour();
+      } else if (event.key === 'ArrowRight') {
+        showTourStep(currentTourStep + 1);
+      } else if (event.key === 'ArrowLeft') {
+        showTourStep(currentTourStep - 1);
+      }
+    }
+
+    function showTourStep(stepIndex) {
+      if (stepIndex < 0 || stepIndex >= tourSteps.length) {
+        exitTour();
+        return;
+      }
+
+      currentTourStep = stepIndex;
+      const step = tourSteps[stepIndex];
+
+      document.querySelectorAll('.tour-highlighted').forEach(el => {
+        el.classList.remove('tour-highlighted');
+      });
+
+      const isFirst = stepIndex === 0;
+      const isLast = stepIndex === tourSteps.length - 1;
+
+      tourTooltip.innerHTML = `
+        <div class="tour-tooltip-step">Step ${stepIndex + 1} of ${tourSteps.length}</div>
+        <h3 class="tour-tooltip-title">${escapeHtml(step.title)}</h3>
+        <p class="tour-tooltip-body">${escapeHtml(step.body)}</p>
+        <div class="tour-tooltip-footer">
+          <button class="tour-btn tour-btn-skip" type="button" data-tour-action="skip">Skip</button>
+          <div class="tour-tooltip-actions">
+            ${!isFirst ? '<button class="tour-btn tour-btn-back" type="button" data-tour-action="back">Back</button>' : ''}
+            <button class="tour-btn tour-btn-next" type="button" data-tour-action="${isLast ? 'finish' : 'next'}">${isLast ? 'Finish' : 'Next'}</button>
+          </div>
+        </div>
+      `;
+
+      const targetEl = $(step.target);
+      if (targetEl) {
+        targetEl.classList.add('tour-highlighted');
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.requestAnimationFrame(() => positionTooltip(targetEl));
+      } else {
+        positionTooltipInCenter();
+      }
+    }
+
+    function positionTooltip(targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+
+      let top = 0;
+      let left = 0;
+
+      if (rect.bottom + 260 < viewportHeight) {
+        top = rect.bottom + 12;
+      } else if (rect.top - 260 > 0) {
+        top = rect.top - 240;
+      } else {
+        top = Math.max(10, viewportHeight / 2 - 120);
+      }
+
+      left = rect.left + rect.width / 2 - 160;
+      left = Math.max(10, Math.min(left, viewportWidth - 330));
+
+      tourTooltip.style.position = 'fixed';
+      tourTooltip.style.top = `${top}px`;
+      tourTooltip.style.left = `${left}px`;
+      tourTooltip.style.transform = '';
+    }
+
+    function positionTooltipInCenter() {
+      tourTooltip.style.position = 'fixed';
+      tourTooltip.style.top = '50%';
+      tourTooltip.style.left = '50%';
+      tourTooltip.style.transform = 'translate(-50%, -50%)';
     }
 
     function bindEvents() {
@@ -1583,23 +1901,153 @@
       $('#reset-button').addEventListener('click', () => resetFlow({ clearLogPanel: true }));
       $('#clear-logs-button').addEventListener('click', clearLogs);
 
+      // Editor JSON de la orden.
+      const accordion = $('#payload-accordion');
+      if (accordion) {
+        const payHdr = $('#payload-hdr');
+        if (payHdr) {
+          payHdr.addEventListener('click', (e) => {
+            if (e.target.closest('.payload-toggle-switch')) return;
+            accordion.classList.toggle('is-open');
+          });
+        }
+      }
+
+      const useCustPay = $('#use-custom-payload');
+      if (useCustPay) {
+        useCustPay.addEventListener('change', (e) => {
+          const checked = e.target.checked;
+          const payEd = $('#payload-editor');
+          if (payEd) payEd.classList.toggle('active', checked);
+          if (checked) {
+            if (accordion) accordion.classList.add('is-open');
+          } else {
+            if (accordion) accordion.classList.remove('is-open');
+            updatePayloadEditor();
+          }
+        });
+      }
+
+      const payEdText = $('#payload-editor');
+      if (payEdText) {
+        payEdText.addEventListener('input', () => {
+          const textarea = $('#payload-editor');
+          const errMsg = $('#payload-error-msg');
+          try {
+            JSON.parse(textarea.value);
+            textarea.classList.remove('invalid');
+            if (errMsg) {
+              errMsg.classList.remove('visible');
+              errMsg.textContent = '';
+            }
+          } catch (error) {
+            textarea.classList.add('invalid');
+            if (errMsg) {
+              errMsg.textContent = `JSON Error: ${error.message}`;
+              errMsg.classList.add('visible');
+            }
+          }
+        });
+      }
+
+      // Dropdown compacto de negative testing.
+      const negSelect = $('#neg-test-select');
+      const negButton = $('#neg-test-button');
+      const negLabel = $('#neg-test-label');
+      const negMenu = $('#neg-test-menu');
+      const negControl = $('#neg-test-control');
+      if (negSelect) {
+        const applyNegativeTestValue = (value) => {
+          negSelect.value = ALLOWED_NEGATIVE_TEST_CODES.has(value) ? value : 'none';
+          if (negLabel) negLabel.textContent = labelForNegativeTest(negSelect.value);
+          if (negButton) negButton.setAttribute('aria-expanded', 'false');
+          if (negMenu) negMenu.hidden = true;
+          negMenu?.querySelectorAll('.neg-test-option').forEach((option) => {
+            option.setAttribute('aria-selected', option.dataset.value === negSelect.value ? 'true' : 'false');
+          });
+          negSelect.dispatchEvent(new Event('change'));
+        };
+
+        if (negButton && negMenu) {
+          negButton.addEventListener('click', () => {
+            const willOpen = negMenu.hidden;
+            negMenu.hidden = !willOpen;
+            negButton.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          });
+
+          negMenu.addEventListener('click', (e) => {
+            const option = e.target.closest('.neg-test-option');
+            if (option) applyNegativeTestValue(option.dataset.value || 'none');
+          });
+
+          document.addEventListener('click', (e) => {
+            if (negControl && !negControl.contains(e.target)) {
+              negMenu.hidden = true;
+              negButton.setAttribute('aria-expanded', 'false');
+            }
+          });
+        }
+
+        negSelect.addEventListener('change', (e) => {
+          const val = e.target.value;
+          if (negLabel) negLabel.textContent = labelForNegativeTest(val);
+          if (val !== 'none') {
+            showNotification(`Negative Testing active: simulating Sandbox code '${val}'.`, 'info');
+          } else {
+            showNotification('Negative Testing disabled. Transactions will process normally.', 'info');
+          }
+          updatePayloadEditor();
+        });
+      }
+
+      // Filtro y exportación de logs.
+      const logFilters = $('#log-filters-container');
+      if (logFilters) {
+        logFilters.addEventListener('click', (e) => {
+          const btn = e.target.closest('.filter-pill');
+          if (btn) {
+            filterLogs(btn.dataset.filter);
+          }
+        });
+      }
+
+      const expLogsBtn = $('#export-logs-button');
+      if (expLogsBtn) {
+        expLogsBtn.addEventListener('click', exportLogs);
+      }
+
+      // Tour guiado.
+      const tourTrigger = $('#tour-trigger-btn');
+      if (tourTrigger) tourTrigger.addEventListener('click', startTour);
+
       $('#installments').addEventListener('change', () => {
         updatePaymentSummary(readInstallmentFromSelect($('#installments')));
+        resetPayloadEditorForOrderChange();
       });
       $('#saved-card-installments-select').addEventListener('change', () => {
         updatePaymentSummary(readInstallmentFromSelect($('#saved-card-installments-select')));
+        resetPayloadEditorForOrderChange();
       });
 
       $('#amount').addEventListener('change', () => {
         const amount = getAmount();
         $('#amount').value = amount;
         updateEnvHint();
+        resetPayloadEditorForOrderChange();
         resetFlow({ clearLogPanel: false });
+      });
+      $('#amount').addEventListener('input', () => {
+        resetPayloadEditorForOrderChange();
+      });
+
+      $('#vault').addEventListener('change', () => {
+        resetPayloadEditorForOrderChange();
       });
 
       document.querySelectorAll('input[name="paypal-env"]').forEach((radio) => {
         radio.addEventListener('change', () => {
           updateEnvHint();
+          resetPayloadEditorForOrderChange();
           resetFlow({ clearLogPanel: false });
         });
       });
@@ -1612,12 +2060,15 @@
               : 'Risk Initiated active: PayPal decides whether to trigger 3DS based on risk.',
             'info'
           );
+          resetPayloadEditorForOrderChange();
         });
       });
-
     }
 
     async function init() {
+      state.logsHistory = [];
+      state.activeLogFilter = 'all';
+
       bindEvents();
       updatePaymentSummary(null);
       updateEnvHint();
@@ -1626,6 +2077,7 @@
         await getSdkInit({ force: true });
         loadFraudnet(state.cmid);
         await loadPayPalSdk();
+        resetPayloadEditorForOrderChange();
       } catch (error) {
         showNotification(`Could not initialize the demo: ${error.message}. Check server logs and .env values.`, 'error');
       }

@@ -27,6 +27,10 @@ const ENV_PREFIX = {
 };
 
 const DEFAULT_CUSTOMER_ID = 'testcustomer-2026';
+const ALLOWED_MOCK_APPLICATION_CODES = new Set([
+  'INSTRUMENT_DECLINED',
+  'TRANSACTION_REFUSED'
+]);
 
 // NOTA DE SEGURIDAD: este DEFAULT_ENV se escribe en el .env del usuario la
 // primera vez que arranca el proyecto si no existe uno. NUNCA debe incluir
@@ -280,7 +284,7 @@ function paypalRequestId(requestId) {
 
 // Construye el header PayPal-Mock-Response para simular declines en Sandbox.
 function mockHeader(mockResponse) {
-  return mockResponse
+  return ALLOWED_MOCK_APPLICATION_CODES.has(mockResponse)
     ? { 'PayPal-Mock-Response': JSON.stringify({ mock_application_codes: mockResponse }) }
     : {};
 }
