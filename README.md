@@ -1,197 +1,247 @@
-# ACDC Server-Side Demo
+# 💳 PayPal Advanced Credit and Debit Cards (ACDC) — Server-Side Demo
 
-Demo de PayPal Advanced Credit and Debit Card (ACDC) convertido a arquitectura server-side. El navegador renderiza la experiencia de checkout con PayPal Card Fields, pero las credenciales, OAuth, `access_token` y llamadas REST de negocio viven en el servidor Express.
+[![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2018.x-green.svg?style=flat-square&logo=node.js)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-4.x-blue.svg?style=flat-square&logo=express)](https://expressjs.com/)
+[![PayPal SDK](https://img.shields.io/badge/PayPal-SDK-cyan.svg?style=flat-square&logo=paypal)](https://developer.paypal.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
-La guía funcional y técnica completa está en `Documentation and Skill/HOWTOINTEGRATE.md` (español) y `Documentation and Skill/HOWTOINTEGRATE_EN.md` (inglés).
+Demo de **PayPal Advanced Credit and Debit Card (ACDC)** convertida a una robusta arquitectura server-side. El navegador renderiza e interactúa con la experiencia de checkout mediante **PayPal Card Fields**, pero las credenciales sensibles, el proceso de autenticación OAuth, el almacenamiento de `access_token` en memoria y las llamadas REST de negocio se administran de forma totalmente segura desde el servidor Express (Backend).
 
-## Requisitos
+> [!NOTE]
+> La guía técnica e instrucciones completas paso a paso para integradores se encuentran detalladas en la carpeta **Documentation and Skill** en español (`Documentation and Skill/HOWTOINTEGRATE.md`) y en inglés (`Documentation and Skill/HOWTOINTEGRATE_EN.md`).
 
-- Node.js 18 o superior.
-- Credenciales PayPal Sandbox y, opcionalmente, Live.
-- Cuenta PayPal con las capacidades que quieras probar: ACDC/Card Fields, Vault, Installments/IC2B, STC/Fraudnet y 3DS según aplique.
+---
 
-## Instalación
+## 🚀 Ventajas Clave del Enfoque Server-Side
 
+* **Seguridad Máxima (PCI-DSS Compliance):** El `CLIENT_SECRET` y los `access_token` nunca se exponen al navegador. El PAN (número de tarjeta) y el CVV no tocan el backend del comercio; viajan directamente a PayPal embebidos de manera segura mediante iframes generados por los Card Fields.
+* **Sesión Segura con `id_token`:** El servidor Express genera dinámicamente un token de inicialización (`idToken` o `data-sdk-client-token`) de corta duración que permite al SDK de PayPal autenticar y autorizar la sesión del cliente de forma segura.
+* **Control Completo de Negocio:** La creación y captura de las órdenes se realiza desde tu backend, permitiéndote inyectar metadatos adicionales, realizar validaciones internas (p. ej., control de stock, base de datos) antes de proceder con el cobro final.
+* **Gestión Inteligente de Tokens:** Implementa un caché en memoria a nivel servidor para el `access_token` con renovación automática antes de que expire (con margen de 60 segundos), optimizando los tiempos de respuesta del checkout.
+
+---
+
+## 🗺️ Diagrama de Secuencia e Interacción
+
+El siguiente diagrama detalla la arquitectura de integración y el flujo secuencial de llamadas de extremo a extremo (End-to-End) entre el navegador del comprador, tu servidor Express y los servidores seguros de PayPal:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Comprador as Comprador (Navegador)
+    participant Server as Servidor Express (Comercio)
+    participant PayPal as PayPal REST API
+
+    Note over Comprador: Genera CMID único para la sesión del checkout
+    Comprador->>Comprador: Inyecta script de Fraudnet con CMID
+    Comprador->>Server: GET /api/sdk-init?env=sandbox
+    activate Server
+    Server->>PayPal: POST /v1/oauth2/token (client_credentials + id_token)
+    activate PayPal
+    PayPal-->>Server: 200 OK (access_token + id_token)
+    deactivate PayPal
+    Server-->>Comprador: Devuelve clientId, merchantId & idToken (sin access_token!)
+    deactivate Server
+
+    Comprador->>Comprador: Carga PayPal JS SDK con idToken y CMID
+    Comprador->>Comprador: Renderiza los elementos PayPal Card Fields (iframes)
+
+    Note over Comprador: Comprador ingresa su tarjeta y da clic en "Pagar"
+    Comprador->>Server: POST /api/orders (env, payload, cmid, requestId)
+    activate Server
+    Server->>PayPal: POST /v2/checkout/orders (con OAuth bearer + metadata headers)
+    activate PayPal
+    PayPal-->>Server: 201 Created (Devuelve Order ID)
+    deactivate PayPal
+    Server-->>Comprador: Devuelve objeto de la Orden
+    deactivate Server
+
+    Note over Comprador: Ejecuta flujo 3DS (interacción bancaria si aplica)
+    Comprador->>Comprador: Callback onApprove (Extrae el liabilityShift)
+    
+    alt liabilityShift es favorable (POSSIBLE o undefined)
+        Comprador->>Server: POST /api/orders/:id/capture (env, cmid, requestId)
+        activate Server
+        Server->>PayPal: POST /v2/checkout/orders/:id/capture
+        activate PayPal
+        PayPal-->>Server: 201 Captured / Completed (Pago exitoso)
+        deactivate PayPal
+        Server-->>Comprador: Confirma el éxito del pago
+        deactivate Server
+    else liabilityShift es desfavorable (NO o FAILED)
+        Comprador->>Comprador: Detiene el flujo (Declina el cargo por seguridad)
+    end
+```
+
+---
+
+## 🛠️ Requisitos del Entorno
+
+1. **Node.js**: Versión 18 o superior instalada.
+2. **Credenciales de PayPal**: Acceso al panel de desarrollador de PayPal para obtener credenciales Sandbox (y opcionalmente de producción/Live).
+3. **Características Habilitadas**: Asegúrate de que la cuenta PayPal utilizada tenga habilitadas las capacidades requeridas: ACDC/Card Fields, Vault v3, Installments/IC2B, STC (Source Transaction Context) y 3D Secure.
+
+---
+
+## 📥 Instalación y Configuración
+
+### 1. Clonar e Instalar Dependencias
+Instala los paquetes necesarios en el directorio raíz del proyecto:
 ```bash
 npm install
 ```
 
-## Configuración
+### 2. Variables de Entorno y Configuración Automática
+Al ejecutar el servidor por primera vez, este detectará la ausencia de un archivo `.env` y generará automáticamente uno con credenciales de demostración seguras para pruebas en el entorno de **Sandbox**.
 
-Al correr el sample code por primera vez, el servidor crea automáticamente un `.env` con credenciales de prueba Sandbox/Live y un `CUSTOMER_ID` inicial si el archivo no existe. Puedes arrancar el proyecto inmediatamente con esos valores demo y después reemplazarlos desde la sección **CREDS** de la UI.
-
-Si prefieres preparar la configuración manualmente antes de arrancar, copia `.env.example` a `.env` y coloca tus valores reales.
-
+Si deseas pre-configurarlo manualmente, copia la plantilla e introduce tus credenciales reales:
 ```bash
 cp .env.example .env
 ```
 
-Variables requeridas:
-
-```bash
-SANDBOX_CLIENT_ID=your_sandbox_client_id
-SANDBOX_CLIENT_SECRET=your_sandbox_client_secret
+Define las siguientes variables clave dentro de tu `.env`:
+```ini
+# PayPal Sandbox credentials (demo - reemplaza con las tuyas)
+SANDBOX_CLIENT_ID=tu_sandbox_client_id
+SANDBOX_CLIENT_SECRET=tu_sandbox_client_secret
 SANDBOX_API_BASE=https://api-m.sandbox.paypal.com
-SANDBOX_MERCHANT_ID=your_sandbox_merchant_id
+SANDBOX_MERCHANT_ID=tu_sandbox_merchant_id
 
-LIVE_CLIENT_ID=your_live_client_id
-LIVE_CLIENT_SECRET=your_live_client_secret
+# PayPal Live credentials
+LIVE_CLIENT_ID=tu_live_client_id
+LIVE_CLIENT_SECRET=tu_live_client_secret
 LIVE_API_BASE=https://api-m.paypal.com
-LIVE_MERCHANT_ID=your_live_merchant_id
+LIVE_MERCHANT_ID=tu_live_merchant_id
 
+# Servidor Local
 PORT=3000
-CUSTOMER_ID=your_customer_id
+CUSTOMER_ID=comprador-demo-2026
 ```
 
-No subas `.env` a repositorios. El archivo está ignorado por `.gitignore`.
+> [!WARNING]
+> NUNCA subas o expongas el archivo `.env` a repositorios públicos de Git. Este archivo ya se encuentra listado en `.gitignore`.
 
-También puedes editar estas credenciales desde el botón **CREDS** en la barra superior. Al guardar, el servidor sobreescribe el `.env`, actualiza las variables en memoria e invalida el cache de tokens para que el nuevo valor se use en la siguiente inicialización.
+---
 
-## Arrancar el proyecto
+## 🖥️ Ejecución y Desarrollo
 
-Modo normal:
-
+Inicia el proyecto en modo estándar:
 ```bash
 npm start
 ```
 
-Modo desarrollo con reload de Node:
-
+Inicia el proyecto en modo desarrollo con recarga automática de Node (Node >=18 nativo `--watch`):
 ```bash
 npm run dev
 ```
 
-Luego abre:
-
+Una vez en ejecución, abre tu navegador favorito y accede a:
 ```text
 http://localhost:3000
 ```
 
-Si el puerto `3000` está ocupado, cambia `PORT` en `.env` o arranca con otro valor:
-
+*Nota: Si el puerto 3000 ya está en uso, puedes cambiar la variable `PORT` en tu archivo `.env` o definirla al ejecutar el comando:*
 ```bash
 PORT=3001 npm start
 ```
 
-## Estructura
+---
+
+## 📂 Estructura de Directorios
 
 ```text
 .
-├── Documentation and Skill/   # Guías de integración y skill de Claude Code
-├── README.md                  # Esta documentación
-├── server.js              # Proxy server-side hacia PayPal
-├── package.json           # Scripts y dependencias
-├── .env.example           # Plantilla de configuración
-└── public
-    ├── index.html         # UI del checkout
-    ├── style.css          # Estilos del demo
-    └── app.js             # Lógica cliente, SDK, Card Fields y logs
+├── .env.example               # Plantilla de configuración de variables de entorno
+├── .gitignore                 # Reglas de exclusión de Git (p. ej. .env, node_modules)
+├── README.md                  # Esta documentación detallada
+├── server.js                  # Servidor proxy Express y puente seguro con PayPal REST APIs
+├── package.json               # Configuración de dependencias y scripts de ejecución
+├── Documentation and Skill/   # Guías avanzadas, esquemas PDF y archivo de entrenamiento .skill
+└── public/                    # Archivos frontend públicos servidos al cliente
+    ├── index.html             # Interfaz web de checkout y panel de administración
+    ├── style.css              # Estilos UI modernos, panel flotante y modo oscuro
+    └── app.js                 # Manejo del SDK de PayPal, componentes de Card Fields y consola de logs
 ```
 
-## Flujo General
+---
 
-1. El cliente genera un CMID por sesión de checkout.
-2. El cliente inyecta Fraudnet con ese CMID.
-3. El cliente pide `/api/sdk-init` al servidor.
-4. El servidor obtiene OAuth en PayPal y devuelve `clientId` + `idToken` al cliente.
-5. El cliente carga el PayPal JavaScript SDK con `data-sdk-client-token` y `data-client-metadata-id`.
-6. Card Fields crea la orden usando callbacks del SDK.
-7. El cliente llama solo a `/api/...`; el servidor reenvía a PayPal con `Authorization`, `PayPal-Client-Metadata-Id` y `PayPal-Request-Id`.
-8. En `onApprove`, el cliente valida `liabilityShift`; solo captura si es seguro hacerlo.
+## 🔌 Mapeo de Endpoints Proxificados
 
-## Endpoints del servidor
+El frontend nunca interactúa directamente con los servidores de PayPal. Para máxima seguridad, se comunican exclusivamente con las rutas locales creadas en tu servidor Express:
 
-El frontend nunca llama directamente a REST PayPal. Usa estos endpoints locales:
+| Método | Ruta Servidor Express | Acción de Backend (PayPal API) | Propósito de Integración |
+| :---: | :--- | :--- | :--- |
+| **GET** | `/api/sdk-init` | `POST /v1/oauth2/token` | Intercambio seguro de credenciales para obtener un `id_token` efímero del SDK. |
+| **POST** | `/api/orders` | `POST /v2/checkout/orders` | Creación de órdenes de compra con CMID/Fraudnet e idempotencia. |
+| **GET** | `/api/orders/:id` | `GET /v2/checkout/orders/:id` | Consulta de la información completa del estado actual de una orden. |
+| **POST** | `/api/orders/:id/capture` | `POST /v2/checkout/orders/:id/capture` | Captura final del cobro condicionado basado en `liabilityShift`. |
+| **PUT** | `/api/stc` | `PUT /v1/risk/transaction-contexts/...` | Inyección de datos de contexto transaccional en tiempo real para mitigar fraudes. |
+| **GET** | `/api/vault/payment-tokens` | `GET /v3/vault/payment-tokens` | Recupera listado de tarjetas previamente guardadas asociadas al `customer_id`. |
+| **DELETE** | `/api/vault/payment-tokens/:id`| `DELETE /v3/vault/payment-tokens/:id`| Elimina permanentemente del Vault de PayPal una tarjeta guardada. |
+| **POST** | `/api/financing-options` | `POST /v1/credit/calculated-financing-options`| Evalúa y expone opciones de crédito (MSI / IC2B) para tarjetas guardadas. |
+| **GET** | `/api/health` | *(Respuesta Local)* | Verificación de estado de respuesta del servidor backend. |
 
-| Endpoint local | PayPal API |
-|---|---|
-| `GET /api/sdk-init` | `POST /v1/oauth2/token` |
-| `POST /api/orders` | `POST /v2/checkout/orders` |
-| `GET /api/orders/:id` | `GET /v2/checkout/orders/:id` |
-| `POST /api/orders/:id/capture` | `POST /v2/checkout/orders/:id/capture` |
-| `PUT /api/stc` | `PUT /v1/risk/transaction-contexts/:merchantId/:cmid` |
-| `GET /api/vault/payment-tokens` | `GET /v3/vault/payment-tokens` |
-| `DELETE /api/vault/payment-tokens/:id` | `DELETE /v3/vault/payment-tokens/:id` |
-| `POST /api/financing-options` | `POST /v1/credit/calculated-financing-options` |
-| `GET /api/health` | Health check local |
+---
 
-## Logs
+## ⚡ Funcionalidades Integradas
 
-El panel **API / Client logs** muestra la vista útil para integración:
+* **Pago Directo (Card Fields):** Experiencia premium y responsiva de llenado con validación local integrada.
+* **Vault-With-Purchase (Guardar Tarjeta):** Consentimiento dinámico mediante checkbox para almacenar de forma segura la tarjeta del comprador en PayPal.
+* **Pago con Token Almacenado:** Recuperación instantánea de tarjetas del Vault permitiendo un checkout ágil en un solo clic.
+* **Esquema de Meses Sin Intereses (MSI / MCI):** Simulación automática y soporte de cuotas calculadas (IC2B / Meses Con Intereses) y MSI en tarjetas elegibles de México.
+* **3D Secure Condicionado (3DS):**
+  * `Risk Init`: Evaluado por el motor de riesgo inteligente de PayPal.
+  * `Merchant Init`: Forzando `SCA_ALWAYS` en el payload transaccional para cumplir directivas europeas o de alta seguridad.
+* **Mitigación Avanzada de Fraudes:** Integración de componentes JavaScript de Fraudnet en conjunción con el paso opcional de Transaction Context (STC) antes de la orden.
+* **Negative Testing:** Panel con interruptores en la UI para inyectar intencionadamente códigos de error y respuestas simuladas de PayPal (Sandbox Mocking) para probar declives del emisor, fallos de autenticación 3DS o alertas de fraude.
 
-- Endpoints PayPal reales, no las rutas internas `/api/...`.
-- Requests y responses completos cuando PayPal los devuelve.
-- `Authorization`, secretos, `id_token` y campos sensibles se enmascaran.
-- `access_token` muestra solo los primeros 5 caracteres y el resto como `*`.
-- Eventos cliente como `SCRIPT`, `SDK` y `3DS` también aparecen para correlación.
+---
 
-## Funcionalidades Incluidas
+## 🛡️ Políticas de 3DS y `liabilityShift`
 
-- Pago con tarjeta nueva usando PayPal Card Fields.
-- Vault-with-Purchase mediante checkbox para guardar tarjeta.
-- Listado y eliminación de tarjetas guardadas.
-- Pago con tarjeta guardada usando `PAYMENT_METHOD_TOKEN`.
-- MSI (Meses Sin Intereses / Installments) e IC2B/MCI (Meses Con Intereses) para tarjeta nueva y tarjeta guardada.
-- Fraudnet con CMID por sesión.
-- STC antes de crear órdenes.
-- 3DS Risk Initiated y Merchant Initiated, como en la demo original.
-- Negative testing con mocks PayPal para issuer/risk declines.
+La seguridad y protección del comercio frente al fraude por contracargos es vital. El flujo integrado en el checkout valida la responsabilidad del pago en el evento `onApprove` consultando la orden creada:
 
-## 3DS
+* **Captura Exitosa:** Solo se procede a llamar al endpoint local de captura si el objeto `liabilityShift` de la tarjeta en PayPal es **`POSSIBLE`** (el banco del emisor valida exitosamente la transacción 3DS) o si se encuentra ausente (`undefined`, donde el flujo no requirió autenticación pero no está marcado como desfavorable).
+* **Detención del Checkout:** Si `liabilityShift` devuelve **`NO`** o **`FAILED`**, el flujo de captura es bloqueado inmediatamente por el cliente/servidor previniendo el riesgo de fraude.
 
-La UI incluye selector:
+---
 
-- `Risk Init`: PayPal decide si dispara 3DS basado en riesgo.
-- `Merchant Init`: el payload incluye `payment_source.card.attributes.verification.method = "SCA_ALWAYS"`.
+## 🔍 Guías de Diagnóstico y Salud de Código
 
-Después de `onApprove`, el cliente consulta la orden, revisa `liabilityShift` y solo captura si:
+Asegura que tu entorno local esté funcionando de manera óptima utilizando estas utilidades rápidas integradas:
 
-- `liabilityShift` no está presente, o
-- `liabilityShift === "POSSIBLE"`.
-
-Si el valor es desfavorable, el pago se detiene y no se captura.
-
-## Pruebas Rápidas
-
-Validar sintaxis:
-
+### 1. Validación de Sintaxis
+Verifica que las definiciones lógicas y los archivos estructurales de tu Node.js no contengan errores de sintaxis en tiempo de ejecución:
 ```bash
 node --check server.js
 node --check public/app.js
 ```
 
-Validar dependencias:
-
+### 2. Auditoría de Seguridad de Dependencias
+Audita tu árbol de paquetes instalados para mitigar vulnerabilidades y fallos de librerías de terceros:
 ```bash
 npm audit --audit-level=moderate
 ```
 
-Validar servidor:
-
+### 3. Prueba Rápida de Conexión del Servidor
+Comprueba si el servidor local Express responde correctamente mediante solicitudes HTTP de salud:
 ```bash
-curl http://localhost:3000/api/health
+curl -i http://localhost:3000/api/health
 ```
 
-Validar inicialización del SDK sin imprimir tokens:
-
+### 4. Prueba Segura del Flujo de Autenticación
+Simula la inicialización del backend para confirmar si el intercambio OAuth con PayPal es exitoso y retorna todos los datos y tokens (sin imprimir los tokens crudos en consola por razones de seguridad):
 ```bash
 curl -s http://localhost:3000/api/sdk-init?env=sandbox | node -e \
-  "const d=JSON.parse(require('fs').readFileSync('/dev/stdin','utf8')); \
-   console.log({status:200,hasClientId:Boolean(d.clientId),hasMerchantId:Boolean(d.merchantId),hasIdToken:Boolean(d.idToken)})"
+  "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); \
+   console.log({status: 200, hasClientId: Boolean(d.clientId), hasMerchantId: Boolean(d.merchantId), hasIdToken: Boolean(d.idToken)})"
 ```
 
-## Notas de seguridad
+---
 
-- `CLIENT_SECRET` nunca debe llegar al navegador.
-- `access_token` nunca debe llegar al navegador como dato operativo.
-- El PAN y CVV nunca pasan por el backend; los captura PayPal Card Fields en iframes.
-- En producción usa HTTPS.
-- Revisa `HOWTOINTEGRATE.md` antes de mover cualquier cambio a Live.
+## 🛡️ Notas de Cumplimiento Normativo (PCI-DSS)
 
-## Problemas comunes
-
-- **El SDK no carga:** revisa `SANDBOX_CLIENT_ID`, `SANDBOX_CLIENT_SECRET`, `SANDBOX_MERCHANT_ID` y que OAuth devuelva `id_token`.
-- **Card Fields no es elegible:** confirma que la cuenta tenga ACDC habilitado.
-- **Vault no lista tarjetas:** confirma permisos Vault y que `customer.id` sea estable.
-- **STC falla:** debe verse en logs, pero no bloquea el checkout.
-- **3DS no aparece en Sandbox:** usa tarjetas 3DS compatibles y el nombre requerido por PayPal para el caso de prueba.
+> [!IMPORTANT]
+> * **Separación de Responsabilidades:** Los números de tarjeta primaria (PAN), fecha de expiración y CVV se capturan dentro de elementos iframe individuales generados de forma nativa por PayPal. Tu base de datos y tu servidor nunca procesan o leen estos valores directamente, ayudándote a simplificar al máximo el nivel de autocuestionario de cumplimiento PCI (SAQ-A).
+> * **Comunicaciones en Producción:** Asegúrate de ejecutar este código exclusivamente sobre protocolos HTTPS cifrados cuando pases al entorno de producción/Live.
+> * **Caché y Redacción de Logs:** El servidor Express incorpora filtros para enmascarar tokens de autorización, credenciales de secrets en archivos de registro (logs) del terminal y enmascarado del token de acceso (`access_token`) mostrando solo los primeros 5 caracteres representativos.
