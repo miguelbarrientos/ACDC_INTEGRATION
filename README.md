@@ -47,6 +47,19 @@ sequenceDiagram
     Comprador->>Comprador: Renderiza los elementos PayPal Card Fields (iframes)
 
     Note over Comprador: Comprador ingresa su tarjeta y da clic en "Pagar"
+
+    rect rgb(240, 248, 255)
+        Note over Comprador, PayPal: 14. Set Transaction Context (STC) - No bloqueante
+        Comprador->>Server: PUT /api/stc (env, cmid, additionalData)
+        activate Server
+        Server->>PayPal: PUT /v1/risk/transaction-contexts/{merchantId}/{cmid}
+        activate PayPal
+        PayPal-->>Server: 200 OK / 204 No Content
+        deactivate PayPal
+        Server-->>Comprador: 200 OK (Completa STC)
+        deactivate Server
+    end
+
     Comprador->>Server: POST /api/orders (env, payload, cmid, requestId)
     activate Server
     Server->>PayPal: POST /v2/checkout/orders (con OAuth bearer + metadata headers)
