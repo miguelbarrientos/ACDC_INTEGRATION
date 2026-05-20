@@ -3,7 +3,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A5%2018.x-green.svg?style=flat-square&logo=node.js)](https://nodejs.org/)
 [![Express](https://img.shields.io/badge/Express-4.x-blue.svg?style=flat-square&logo=express)](https://expressjs.com/)
 [![PayPal SDK](https://img.shields.io/badge/PayPal-SDK-cyan.svg?style=flat-square&logo=paypal)](https://developer.paypal.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
+
 
 Demo de **PayPal Advanced Credit and Debit Card (ACDC)** convertida a una robusta arquitectura server-side. El navegador renderiza e interactúa con la experiencia de checkout mediante **PayPal Card Fields**, pero las credenciales sensibles, el proceso de autenticación OAuth, el almacenamiento de `access_token` en memoria y las llamadas REST de negocio se administran de forma totalmente segura desde el servidor Express (Backend).
 
