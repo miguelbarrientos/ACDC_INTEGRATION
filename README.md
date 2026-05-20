@@ -206,7 +206,26 @@ El frontend nunca interactúa directamente con los servidores de PayPal. Para m�
   * `Risk Init`: Evaluado por el motor de riesgo inteligente de PayPal.
   * `Merchant Init`: Forzando `SCA_ALWAYS` en el payload transaccional para cumplir directivas europeas o de alta seguridad.
 * **Mitigación Avanzada de Fraudes:** Integración de componentes JavaScript de Fraudnet en conjunción con el paso opcional de Transaction Context (STC) antes de la orden.
-* **Negative Testing:** Panel con interruptores en la UI para inyectar intencionadamente códigos de error y respuestas simuladas de PayPal (Sandbox Mocking) para probar declives del emisor, fallos de autenticación 3DS o alertas de fraude.
+
+---
+
+## 🎛️ Panel de Control y Herramientas Didácticas para Merchants
+
+Para acelerar el aprendizaje de los desarrolladores y la demostración ante comercios (Merchants), la interfaz gráfica incluye una suite interactiva de herramientas en tiempo real:
+
+1. **🚀 Tour Guiado de Arquitectura (Interactive Tour):** Un flujo secuencial animado e interactivo directo en la UI que guía al desarrollador paso a paso a través del ciclo de vida del checkout (desde la inyección de Fraudnet hasta la captura final), mostrando visualmente la relación entre el navegador, el servidor y las APIs de PayPal.
+2. **📝 Editor de Payload JSON en Caliente (Hot JSON Editor):** Panel interactivo con validación de sintaxis en tiempo real para modificar los cuerpos de las peticiones REST (como `/api/orders` y `/api/stc`) antes de ejecutarlas, permitiendo a los desarrolladores experimentar inmediatamente con distintos parámetros transaccionales.
+3. **🧪 Selector Ampliado de Negative Testing Sandbox:** Selector moderno de escenarios preconfigurados que aprovecha las cabeceras `PayPal-Mock-Response` para simular al instante estados críticos en Sandbox, tales como:
+   * Fondos insuficientes (`INSTRUMENT_DECLINED`)
+   * Tarjetas expiradas o números inválidos
+   * Requerimientos explícitos de 3D Secure / Desafío Bancario (`SCA_ALWAYS` / `3DS Required`)
+   * Errores de validación de negocio y disputas
+4. **📊 Consola de Logs Categorizada e Interactiva:** Consola en tiempo real en la parte inferior de la pantalla que captura y organiza el flujo de peticiones. Permite:
+   * Filtrar dinámicamente por categoría específica (**STC**, **Fraudnet**, **ACDC/Checkout**, **Generales**).
+   * Ver cabeceras y payloads enmascarados de forma segura (PCI-DSS compliant).
+   * Exportar el historial completo de logs en un archivo `.json` descargable para su posterior diagnóstico.
+5. **⚡ Escenarios de Configuración Rápida:** Botones pre-configurados para cargar instantáneamente flujos de prueba típicos (Básico, Vaulting y 3DS Merchant-Init) reduciendo la fricción en pruebas manuales.
+
 
 ---
 
