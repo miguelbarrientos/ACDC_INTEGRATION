@@ -806,6 +806,222 @@
       }
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // i18n — Internacionalización (EN / ES). Sin reload; persiste en
+    // localStorage 'acdc-lang'. Default 'en'. (Mismo patrón que JSV6.)
+    // ─────────────────────────────────────────────────────────────
+    const I18N = {
+      en: {
+        brand_subtitle: 'Portable Sandbox & Live demo · IC2B · 3DS · Vault',
+        env_neg_test: 'Neg Test',
+        neg_no: 'NO',
+        neg_issuer: 'Issuer decline',
+        neg_risk: 'Risk decline',
+        btn_reset: 'Reset',
+        btn_creds: 'CREDS',
+        card_payment_h2: 'Card payment',
+        card_section_h3: 'Credit / Debit card payment',
+        new_card: 'New card',
+        card_number_label: 'Card number',
+        expiry_label: 'Expiration date',
+        cvv_label: 'CVV',
+        name_label: 'Name on card',
+        installments_label: 'Installments / IC2B (Installments Cost to Buyer)',
+        installments_label_short: 'Installments',
+        vault_remember: 'Remember this card in Vault',
+        threeds_hint: 'To test 3DS in Sandbox, use a PayPal 3DS test card.',
+        pay_new_card: 'Pay now with card',
+        pay_saved_card: 'Pay with saved card',
+        payload_title: 'Order Payload (JSON)',
+        payload_use_custom: 'Use custom JSON',
+        summary_selected_plan: 'Selected plan',
+        summary_icb: 'Installments cost to buyer',
+        summary_final_total: 'Final total',
+        single_payment: 'Single payment',
+        inst_single: '{money} · Single payment',
+        inst_free: '{money} x {n} months interest-free',
+        inst_fee: '{money} x {n} months · IC2B fee {fee}',
+        summary_term_free: '{n} months interest-free',
+        summary_term_fee: '{n} months · IC2B',
+        ph_card_number: 'Card number',
+        ph_expiry: 'MM / YY',
+        ph_cvv: 'Security code',
+        ph_name: 'Name as it appears on card',
+        loading_options: 'Loading options...',
+        saved_card_inst_default: 'Select a card to see options',
+        new_card_inst_default: 'Fill in the card to see financing options',
+        logs_title: 'API / Client logs',
+        btn_export: 'Export',
+        btn_clear: 'Clear',
+        filter_all: 'All',
+        filter_orders: 'Orders',
+        logs_empty: 'PayPal API calls will appear here. Click each entry to expand request and response.',
+        creds_title: 'PayPal credentials',
+        creds_hint: 'Values are saved in the server .env. The client_secret stays server-side.',
+        creds_customer_id: 'Customer ID',
+        creds_client_id: 'Client ID',
+        creds_client_secret: 'Client Secret',
+        creds_merchant_id: 'Merchant ID',
+        creds_show_hide: 'Show / hide secret',
+        btn_cancel: 'Cancel',
+        btn_save: 'Save',
+        delete_card: 'Delete card',
+        tour_open: 'Start architecture tour',
+        tour_step: 'Step {n} of {total}',
+        tour_skip: 'Skip',
+        tour_back: 'Back',
+        tour_next: 'Next',
+        tour_finish: 'Finish',
+        tour1_title: 'Control Panel & Sandbox Settings',
+        tour1_body: 'Here you can toggle Sandbox/Live, select 3DS modes (Risk vs Merchant Initiated), choose Sandbox decline codes to simulate errors, and change the amount.',
+        tour2_title: 'PCI SAQ-A Secure Card Fields',
+        tour2_body: 'These fields are loaded dynamically inside secure iFrames directly from PayPal. Card data never touches your server, ensuring complete security isolation.',
+        tour3_title: 'Hot-Payload JSON Editor',
+        tour3_body: 'Turn on "Custom JSON" to customize the exact Orders creation body. Features real-time syntax checking so you can safely test edge cases on the fly.',
+        tour4_title: 'Live API Log Console',
+        tour4_body: 'Watch all requests, STC context updates, Fraudnet tags, and 3DS parameters stream in real-time. Filter by category or export the session trace to JSON.'
+      },
+      es: {
+        brand_subtitle: 'Demo portable Sandbox y Live · IC2B · 3DS · Vault',
+        env_neg_test: 'Prueba neg.',
+        neg_no: 'NO',
+        neg_issuer: 'Rechazo emisor',
+        neg_risk: 'Rechazo riesgo',
+        btn_reset: 'Reiniciar',
+        btn_creds: 'CREDS',
+        card_payment_h2: 'Pago con tarjeta',
+        card_section_h3: 'Pago con tarjeta de crédito / débito',
+        new_card: 'Tarjeta nueva',
+        card_number_label: 'Número de tarjeta',
+        expiry_label: 'Fecha de expiración',
+        cvv_label: 'CVV',
+        name_label: 'Nombre en la tarjeta',
+        installments_label: 'Mensualidades / IC2B (Costo de mensualidades al comprador)',
+        installments_label_short: 'Mensualidades',
+        vault_remember: 'Recordar esta tarjeta en Vault',
+        threeds_hint: 'Para probar 3DS en Sandbox, usa una tarjeta de prueba 3DS de PayPal.',
+        pay_new_card: 'Pagar ahora con tarjeta',
+        pay_saved_card: 'Pagar con tarjeta guardada',
+        payload_title: 'Payload de la orden (JSON)',
+        payload_use_custom: 'Usar JSON personalizado',
+        summary_selected_plan: 'Plan seleccionado',
+        summary_icb: 'Costo de mensualidades al comprador',
+        summary_final_total: 'Total final',
+        single_payment: 'Pago único',
+        inst_single: '{money} · Pago único',
+        inst_free: '{money} x {n} meses sin intereses',
+        inst_fee: '{money} x {n} meses · comisión de {fee}',
+        summary_term_free: '{n} meses sin intereses',
+        summary_term_fee: '{n} meses · IC2B',
+        ph_card_number: 'Número de tarjeta',
+        ph_expiry: 'MM / AA',
+        ph_cvv: 'Código de seguridad',
+        ph_name: 'Nombre como aparece en la tarjeta',
+        loading_options: 'Cargando opciones...',
+        saved_card_inst_default: 'Selecciona una tarjeta para ver opciones',
+        new_card_inst_default: 'Llena la tarjeta para ver opciones de financiamiento',
+        logs_title: 'Logs de API / Cliente',
+        btn_export: 'Exportar',
+        btn_clear: 'Limpiar',
+        filter_all: 'Todos',
+        filter_orders: 'Órdenes',
+        logs_empty: 'Las llamadas a la API de PayPal aparecerán aquí. Haz clic en cada entrada para ver el request y el response.',
+        creds_title: 'Credenciales de PayPal',
+        creds_hint: 'Los valores se guardan en el .env del servidor. El client_secret permanece en el servidor.',
+        creds_customer_id: 'ID de cliente',
+        creds_client_id: 'Client ID',
+        creds_client_secret: 'Client Secret',
+        creds_merchant_id: 'Merchant ID',
+        creds_show_hide: 'Mostrar / ocultar secreto',
+        btn_cancel: 'Cancelar',
+        btn_save: 'Guardar',
+        delete_card: 'Eliminar tarjeta',
+        tour_open: 'Iniciar tour de arquitectura',
+        tour_step: 'Paso {n} de {total}',
+        tour_skip: 'Omitir',
+        tour_back: 'Atrás',
+        tour_next: 'Siguiente',
+        tour_finish: 'Finalizar',
+        tour1_title: 'Panel de control y ajustes de Sandbox',
+        tour1_body: 'Aquí puedes alternar Sandbox/Live, elegir el modo 3DS (Risk vs Merchant Initiated), seleccionar códigos de rechazo en Sandbox para simular errores, y cambiar el monto.',
+        tour2_title: 'Card Fields seguros (PCI SAQ-A)',
+        tour2_body: 'Estos campos se cargan dinámicamente dentro de iFrames seguros directamente desde PayPal. Los datos de la tarjeta nunca tocan tu servidor, garantizando aislamiento total de seguridad.',
+        tour3_title: 'Editor JSON de payload en caliente',
+        tour3_body: 'Activa "JSON personalizado" para personalizar el body exacto de creación de la orden. Incluye verificación de sintaxis en tiempo real para probar casos límite con seguridad.',
+        tour4_title: 'Consola de logs de API en vivo',
+        tour4_body: 'Observa todas las requests, actualizaciones de contexto STC, tags de Fraudnet y parámetros 3DS en tiempo real. Filtra por categoría o exporta la traza de la sesión a JSON.'
+      }
+    };
+    let CURRENT_LANG = (function () {
+      try { const s = localStorage.getItem('acdc-lang'); if (s === 'en' || s === 'es') return s; } catch (_) {}
+      return 'en';
+    })();
+    function t(key, params) {
+      const table = I18N[CURRENT_LANG] || I18N.en;
+      let str = table[key];
+      if (str == null) str = I18N.en[key];
+      if (str == null) return key;
+      if (params) str = str.replace(/\{(\w+)\}/g, (_, n) => (params[n] != null ? String(params[n]) : ''));
+      return str;
+    }
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.setAttribute('title', t(el.dataset.i18nTitle)); });
+      document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel)); });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder)); });
+    }
+    function setCurrentLang(lang) {
+      if (lang !== 'en' && lang !== 'es') return;
+      CURRENT_LANG = lang;
+      try { localStorage.setItem('acdc-lang', lang); } catch (_) {}
+      document.documentElement.lang = lang;
+      applyTranslations();
+      try { if (typeof renderSavedCards === 'function' && state && Array.isArray(state.savedCards)) renderSavedCards(); } catch (_) {}
+      try { if (tourTooltip) showTourStep(currentTourStep); } catch (_) {}
+      try { retranslateInstallments('#installments'); retranslateInstallments('#saved-card-installments-select'); } catch (_) {}
+      try { updatePaymentSummary(_lastInstallment); } catch (_) {}
+    }
+
+    function setupMobileMenu() {
+      const toggle = $('#mobile-menu-toggle');
+      const pills = $('#env-bar-pills');
+      if (!toggle || !pills) return;
+
+      const close = () => {
+        pills.classList.remove('show');
+        toggle.setAttribute('aria-expanded', 'false');
+      };
+
+      toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const isOpen = pills.classList.toggle('show');
+        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+
+      // Cerrar al hacer click fuera del dropdown o del toggle.
+      document.addEventListener('click', (event) => {
+        if (!pills.classList.contains('show')) return;
+        if (pills.contains(event.target) || toggle.contains(event.target)) return;
+        close();
+      });
+
+      // Cerrar con Escape.
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && pills.classList.contains('show')) {
+          close();
+          toggle.focus();
+        }
+      });
+
+      // Cerrar al pasar a desktop (evita estado inconsistente).
+      let lastIsMobile = window.matchMedia('(max-width: 1024px)').matches;
+      window.addEventListener('resize', () => {
+        const isMobile = window.matchMedia('(max-width: 1024px)').matches;
+        if (lastIsMobile && !isMobile) close();
+        lastIsMobile = isMobile;
+      });
+    }
+
     function setupCredsModal() {
       $('#creds-button').addEventListener('click', openCredsModal);
       $('#creds-close').addEventListener('click', closeCredsModal);
@@ -1121,9 +1337,9 @@
       const currency = option.monthly_payment?.currency_code || CURRENCY;
       const fee = Number(option.total_consumer_fee?.value || 0);
 
-      if (term <= 1) return `${formatMoney(monthly, currency)} · Single payment`;
-      if (fee === 0) return `${formatMoney(monthly, currency)} x ${term} months interest-free`; // MSI
-      return `${formatMoney(monthly, currency)} x ${term} months · IC2B fee ${formatMoney(fee, currency)}`; // IC2B / MCI
+      if (term <= 1) return t('inst_single', { money: formatMoney(monthly, currency) });
+      if (fee === 0) return t('inst_free', { money: formatMoney(monthly, currency), n: term }); // MSI
+      return t('inst_fee', { money: formatMoney(monthly, currency), n: term, fee: formatMoney(fee, currency) }); // IC2B / MCI
     }
 
     function populateInstallmentsSelect(select, financingOptions) {
@@ -1132,7 +1348,8 @@
 
       const single = document.createElement('option');
       single.value = '';
-      single.textContent = 'Single payment';
+      single.textContent = t('single_payment');
+      single._single = true;
       select.appendChild(single);
 
       const realOptions = options.filter((option) => Number(option.credit_financing?.term || 1) > 1);
@@ -1145,6 +1362,7 @@
       realOptions.forEach((option) => {
         const node = document.createElement('option');
         node.value = makeInstallmentValue(option);
+        node._opt = option;
         node.textContent = installmentLabel(option);
         select.appendChild(node);
       });
@@ -1157,13 +1375,23 @@
       try { return JSON.parse(select.value); } catch (_) { return null; }
     }
 
+    let _lastInstallment = null;
+    function retranslateInstallments(sel) {
+      const select = document.querySelector(sel);
+      if (!select) return;
+      Array.from(select.options).forEach((o) => {
+        if (o._single) o.textContent = t('single_payment');
+        else if (o._opt) o.textContent = installmentLabel(o._opt);
+      });
+    }
     function updatePaymentSummary(installment) {
+      _lastInstallment = installment;
       const amount = Number(getAmount());
       const fee = Number(installment?.total_consumer_fee || 0);
       const total = amount + fee;
       $('#summary-plan').textContent = installment && installment.term > 1
-        ? `${installment.term} months${fee > 0 ? ' · IC2B' : ' interest-free'}`
-        : 'Single payment';
+        ? (fee > 0 ? t('summary_term_fee', { n: installment.term }) : t('summary_term_free', { n: installment.term }))
+        : t('single_payment');
       $('#summary-fee').textContent = formatMoney(fee);
       $('#summary-total').textContent = formatMoney(total);
     }
@@ -1171,7 +1399,7 @@
     async function loadSavedCardFinancingOptions(tokenId) {
       const select = $('#saved-card-installments-select');
       select.disabled = true;
-      select.innerHTML = '<option value="">Loading options...</option>';
+      select.innerHTML = '<option value="">' + t('loading_options') + '</option>';
 
       const data = await paypalRequest('/v1/credit/calculated-financing-options', {
         method: 'POST',
@@ -1240,27 +1468,40 @@
 
       section.classList.add('show');
 
-      state.savedCards.forEach((card, index) => {
+      state.savedCards.forEach((card) => {
         const info = card.payment_source?.card || {};
         const brand = info.brand || 'CARD';
         const last = info.last_digits || '----';
         const item = document.createElement('div');
-        item.className = 'saved-card-item';
+        item.className = 'token-card';
+        item.setAttribute('role', 'radio');
+        item.setAttribute('tabindex', '0');
+        item.setAttribute('aria-checked', 'false');
+        item.dataset.tokenId = card.id;
         item.innerHTML = `
-          <div class="saved-card-row">
-            <div class="saved-card-left">
-              <input type="radio" id="saved-card-${index}" name="payment-method" value="${escapeHtml(card.id)}">
-              ${getCardLogo(brand)}
-              <label for="saved-card-${index}">x-${escapeHtml(last)}</label>
-            </div>
-            <button class="delete-card" type="button" title="Delete card" aria-label="Delete card">
+          <div class="token-card-left">
+            ${getCardLogo(brand)}
+            <span class="token-card-email">x-${escapeHtml(last)}</span>
+          </div>
+          <div class="token-card-right">
+            <span class="token-card-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <button class="delete-token" type="button" title="${t('delete_card')}" aria-label="${t('delete_card')}">
               <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <path fill="currentColor" d="M9 3a1 1 0 0 0-1 1v1H4a1 1 0 1 0 0 2h1.07l.86 12.04A2 2 0 0 0 7.92 21h8.16a2 2 0 0 0 1.99-1.96L18.93 7H20a1 1 0 1 0 0-2h-4V4a1 1 0 0 0-1-1H9zm1 2h4v0H10zm-2.93 4h9.86l-.84 11.83a1 1 0 0 1-1 1.17H9.92a1 1 0 0 1-1-1.17L7.07 9zM10 11a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1zm4 0a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1z"/>
+                <path fill="currentColor" d="M9 3a1 1 0 0 0-1 1v1H4a1 1 0 1 0 0 2h1.07l.86 12.04A2 2 0 0 0 7.92 21h8.16a2 2 0 0 0 1.99-1.96L18.93 7H20a1 1 0 1 0 0-2h-4V4a1 1 0 0 0-1-1H9zm-1.93 6h9.86l-.84 11.83a1 1 0 0 1-1 1.17H9.92a1 1 0 0 1-1-1.17L7.07 9zM10 11a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1zm4 0a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0v-6a1 1 0 0 1 1-1z"/>
               </svg>
             </button>
           </div>
         `;
-        item.querySelector('.delete-card').addEventListener('click', (event) => {
+        item.addEventListener('click', () => selectPaymentCard(item));
+        item.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            selectPaymentCard(item);
+          }
+        });
+        item.querySelector('.delete-token').addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
           deleteSavedCard(card.id).catch((error) => showNotification(error.message, 'error'));
@@ -1268,31 +1509,64 @@
         container.appendChild(item);
       });
 
-      $('#new-card-option').checked = true;
-      setupPaymentMethodRadios();
+      const addCard = document.createElement('div');
+      addCard.className = 'token-card add-card selected';
+      addCard.setAttribute('role', 'radio');
+      addCard.setAttribute('tabindex', '0');
+      addCard.setAttribute('aria-checked', 'true');
+      addCard.dataset.tokenId = '__new_card__';
+      addCard.innerHTML = `
+        <div class="token-card-left">
+          <span class="token-card-add-icon" aria-hidden="true">+</span>
+          <span class="token-card-email">${t('new_card')}</span>
+        </div>
+        <div class="token-card-right">
+          <span class="token-card-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+        </div>
+      `;
+      addCard.addEventListener('click', () => selectPaymentCard(addCard));
+      addCard.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selectPaymentCard(addCard);
+        }
+      });
+      container.appendChild(addCard);
+
+      // Por defecto queda seleccionada la tarjeta nueva (mismo default que antes).
+      state.selectedCardToken = '';
+      $('#card-form').style.display = 'grid';
+      $('#saved-card-installments').classList.remove('show');
+      $('#saved-card-pay-button').style.display = 'none';
     }
 
-    function setupPaymentMethodRadios() {
-      document.querySelectorAll('input[name="payment-method"]').forEach((radio) => {
-        radio.addEventListener('change', async () => {
-          hideNotification();
-          updatePaymentSummary(null);
-          state.selectedCardToken = radio.value === 'new-card' ? '' : radio.value;
-          $('#card-form').style.display = state.selectedCardToken ? 'none' : 'grid';
-          $('#saved-card-installments').classList.toggle('show', Boolean(state.selectedCardToken));
-          $('#saved-card-pay-button').style.display = state.selectedCardToken ? 'flex' : 'none';
-          resetPayloadEditorForOrderChange();
-
-          if (state.selectedCardToken) {
-            try {
-              await loadSavedCardFinancingOptions(state.selectedCardToken);
-              resetPayloadEditorForOrderChange();
-            } catch (error) {
-              showNotification(`Could not load installments for saved card: ${error.message}`, 'warning');
-            }
-          }
-        });
+    async function selectPaymentCard(cardEl) {
+      document.querySelectorAll('#saved-cards-container .token-card').forEach((el) => {
+        const on = el === cardEl;
+        el.classList.toggle('selected', on);
+        el.setAttribute('aria-checked', on ? 'true' : 'false');
       });
+
+      hideNotification();
+      updatePaymentSummary(null);
+
+      const tokenId = cardEl.dataset.tokenId;
+      state.selectedCardToken = tokenId === '__new_card__' ? '' : tokenId;
+      $('#card-form').style.display = state.selectedCardToken ? 'none' : 'grid';
+      $('#saved-card-installments').classList.toggle('show', Boolean(state.selectedCardToken));
+      $('#saved-card-pay-button').style.display = state.selectedCardToken ? 'flex' : 'none';
+      resetPayloadEditorForOrderChange();
+
+      if (state.selectedCardToken) {
+        try {
+          await loadSavedCardFinancingOptions(state.selectedCardToken);
+          resetPayloadEditorForOrderChange();
+        } catch (error) {
+          showNotification(`Could not load installments for saved card: ${error.message}`, 'warning');
+        }
+      }
     }
 
     async function handleSavedCardPayment() {
@@ -1518,10 +1792,10 @@
       }
 
       state.cardField = cardField;
-      cardField.NumberField({ placeholder: 'Card number' }).render('#card-number-field-container');
-      cardField.ExpiryField({ placeholder: 'MM / YY' }).render('#card-expiry-field');
-      cardField.CVVField({ placeholder: 'Security code' }).render('#card-cvv-field');
-      cardField.NameField({ placeholder: 'Name as it appears on card' }).render('#card-name-field-container');
+      cardField.NumberField({ placeholder: t('ph_card_number') }).render('#card-number-field-container');
+      cardField.ExpiryField({ placeholder: t('ph_expiry') }).render('#card-expiry-field');
+      cardField.CVVField({ placeholder: t('ph_cvv') }).render('#card-cvv-field');
+      cardField.NameField({ placeholder: t('ph_name') }).render('#card-name-field-container');
     }
 
     async function submitNewCard() {
@@ -1700,7 +1974,7 @@
         const node = $(selector);
         if (node) node.innerHTML = '';
       });
-      $('#installments').innerHTML = '<option value="">Fill in the card to see financing options</option>';
+      $('#installments').innerHTML = '<option value="" data-i18n="new_card_inst_default">Fill in the card to see financing options</option>';
       $('#installments').disabled = true;
     }
 
@@ -1840,20 +2114,21 @@
       const isLast = stepIndex === tourSteps.length - 1;
 
       tourTooltip.innerHTML = `
-        <div class="tour-tooltip-step">Step ${stepIndex + 1} of ${tourSteps.length}</div>
-        <h3 class="tour-tooltip-title">${escapeHtml(step.title)}</h3>
-        <p class="tour-tooltip-body">${escapeHtml(step.body)}</p>
+        <div class="tour-tooltip-step">${escapeHtml(t('tour_step', { n: stepIndex + 1, total: tourSteps.length }))}</div>
+        <h3 class="tour-tooltip-title">${escapeHtml(t('tour' + (stepIndex + 1) + '_title'))}</h3>
+        <p class="tour-tooltip-body">${escapeHtml(t('tour' + (stepIndex + 1) + '_body'))}</p>
         <div class="tour-tooltip-footer">
-          <button class="tour-btn tour-btn-skip" type="button" data-tour-action="skip">Skip</button>
+          <button class="tour-btn tour-btn-skip" type="button" data-tour-action="skip">${escapeHtml(t('tour_skip'))}</button>
           <div class="tour-tooltip-actions">
-            ${!isFirst ? '<button class="tour-btn tour-btn-back" type="button" data-tour-action="back">Back</button>' : ''}
-            <button class="tour-btn tour-btn-next" type="button" data-tour-action="${isLast ? 'finish' : 'next'}">${isLast ? 'Finish' : 'Next'}</button>
+            ${!isFirst ? '<button class="tour-btn tour-btn-back" type="button" data-tour-action="back">' + escapeHtml(t('tour_back')) + '</button>' : ''}
+            <button class="tour-btn tour-btn-next" type="button" data-tour-action="${isLast ? 'finish' : 'next'}">${isLast ? escapeHtml(t('tour_finish')) : escapeHtml(t('tour_next'))}</button>
           </div>
         </div>
       `;
 
       const targetEl = $(step.target);
-      if (targetEl) {
+      const rect0 = targetEl ? targetEl.getBoundingClientRect() : null;
+      if (targetEl && rect0 && rect0.width > 0 && rect0.height > 0) {
         targetEl.classList.add('tour-highlighted');
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         window.requestAnimationFrame(() => positionTooltip(targetEl));
@@ -1867,16 +2142,18 @@
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
 
+      const th = (tourTooltip && tourTooltip.offsetHeight) || 240;
       let top = 0;
       let left = 0;
 
-      if (rect.bottom + 260 < viewportHeight) {
+      if (rect.bottom + th + 16 < viewportHeight) {
         top = rect.bottom + 12;
-      } else if (rect.top - 260 > 0) {
-        top = rect.top - 240;
+      } else if (rect.top - th - 16 > 0) {
+        top = rect.top - th - 12;
       } else {
-        top = Math.max(10, viewportHeight / 2 - 120);
+        top = (viewportHeight - th) / 2;
       }
+      top = Math.max(10, Math.min(top, viewportHeight - th - 10));
 
       left = rect.left + rect.width / 2 - 160;
       left = Math.max(10, Math.min(left, viewportWidth - 330));
@@ -1896,6 +2173,7 @@
 
     function bindEvents() {
       setupCredsModal();
+      setupMobileMenu();
       $('#card-field-submit-button').addEventListener('click', submitNewCard);
       $('#saved-card-pay-button').addEventListener('click', handleSavedCardPayment);
       $('#reset-button').addEventListener('click', () => resetFlow({ clearLogPanel: true }));
@@ -2019,6 +2297,15 @@
       // Tour guiado.
       const tourTrigger = $('#tour-trigger-btn');
       if (tourTrigger) tourTrigger.addEventListener('click', startTour);
+
+      // Selector de idioma EN/ES — instantáneo, sin reload (persiste en localStorage).
+      document.querySelectorAll('input[name="lang"]').forEach((radio) => {
+        radio.addEventListener('change', () => setCurrentLang(radio.value));
+      });
+      const langRadio = document.querySelector(`input[name="lang"][value="${CURRENT_LANG}"]`);
+      if (langRadio) langRadio.checked = true;
+      document.documentElement.lang = CURRENT_LANG;
+      applyTranslations();
 
       $('#installments').addEventListener('change', () => {
         updatePaymentSummary(readInstallmentFromSelect($('#installments')));

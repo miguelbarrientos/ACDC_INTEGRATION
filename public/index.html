@@ -16,14 +16,24 @@
        ═══════════════════════════════════════════════════════════ -->
   <div id="env-bar" class="env-bar" role="region" aria-label="PayPal environment selector">
     <div class="env-bar-inner">
-      <span class="env-bar-label">ENV</span>
+      <button id="mobile-menu-toggle" class="mobile-menu-toggle" type="button" aria-label="Open settings menu" aria-controls="env-bar-pills" aria-expanded="false">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          <line x1="4" y1="17" x2="20" y2="17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </button>
 
-      <div class="env-toggle" role="radiogroup" aria-label="PayPal Environment">
-        <input type="radio" id="env-sandbox" name="paypal-env" value="sandbox" checked>
-        <label for="env-sandbox" class="env-pill">Sandbox</label>
-        <input type="radio" id="env-live" name="paypal-env" value="live">
-        <label for="env-live" class="env-pill">Live</label>
-      </div>
+      <div class="env-bar-pills" id="env-bar-pills">
+        <div class="env-field env-field-env">
+          <span class="env-bar-label">ENV</span>
+          <div class="env-toggle" role="radiogroup" aria-label="PayPal Environment">
+            <input type="radio" id="env-sandbox" name="paypal-env" value="sandbox" checked>
+            <label for="env-sandbox" class="env-pill">Sandbox</label>
+            <input type="radio" id="env-live" name="paypal-env" value="live">
+            <label for="env-live" class="env-pill">Live</label>
+          </div>
+        </div>
 
       <div class="env-field">
         <span class="env-field-label">3DS</span>
@@ -36,7 +46,7 @@
       </div>
 
       <div class="env-field">
-        <span class="env-field-label">Neg Test</span>
+        <span class="env-field-label" data-i18n="env_neg_test">Neg Test</span>
         <div class="neg-test-select-wrapper" id="neg-test-control">
           <button id="neg-test-button" class="env-select-button" type="button" aria-haspopup="listbox" aria-expanded="false">
             <span id="neg-test-label">NO</span>
@@ -61,9 +71,18 @@
         <span class="env-field-label">AMT MXN</span>
         <input id="amount" class="env-input" type="number" min="1" step="0.01" value="500.00">
       </div>
+      </div>
 
-      <button id="reset-button" class="reset-btn" type="button">Reset</button>
-      <button id="creds-button" class="reset-btn" type="button" title="Edit PayPal credentials">CREDS</button>
+      <div class="env-bar-actions">
+        <div class="env-toggle lang-toggle" role="radiogroup" aria-label="Language">
+          <input type="radio" id="lang-en" name="lang" value="en">
+          <label for="lang-en" class="env-pill">EN</label>
+          <input type="radio" id="lang-es" name="lang" value="es">
+          <label for="lang-es" class="env-pill">ES</label>
+        </div>
+        <button id="reset-button" class="reset-btn" type="button" data-i18n="btn_reset">Reset</button>
+        <button id="creds-button" class="reset-btn" type="button" data-i18n="btn_creds" title="Edit PayPal credentials">CREDS</button>
+      </div>
     </div>
   </div>
 
@@ -83,7 +102,7 @@
         </svg>
         <div class="brand-text">
           <strong>Advanced Card Fields</strong>
-          <span>Portable Sandbox &amp; Live demo · IC2B · 3DS · Vault</span>
+          <span data-i18n="brand_subtitle">Portable Sandbox &amp; Live demo · IC2B · 3DS · Vault</span>
         </div>
       </div>
       <nav aria-label="Demo sections">
@@ -104,66 +123,61 @@
     <section class="layout">
       <div class="checkout">
         <section class="panel">
-          <h2>Card payment</h2>
+          <h2 data-i18n="card_payment_h2">Card payment</h2>
 
           <div id="saved-cards-section">
-            <h3>Credit / Debit card payment</h3>
-            <div id="saved-cards-container"></div>
-
-            <div class="new-card-option-container">
-              <input id="new-card-option" type="radio" name="payment-method" value="new-card" checked>
-              <label for="new-card-option">New card</label>
-            </div>
+            <h3 data-i18n="card_section_h3">Credit / Debit card payment</h3>
+            <div id="saved-cards-container" role="radiogroup" aria-label="Payment method"></div>
 
             <div id="saved-card-installments" class="form-group">
-              <label for="saved-card-installments-select">Installments</label>
+              <label for="saved-card-installments-select" data-i18n="installments_label_short">Installments</label>
               <select id="saved-card-installments-select" class="form-control" disabled>
-                <option value="">Select a card to see options</option>
+                <option value="" data-i18n="saved_card_inst_default">Select a card to see options</option>
               </select>
             </div>
 
             <button id="saved-card-pay-button" class="pp-button" type="button" style="display: none;">
-              Pay with saved card
+              <span data-i18n="pay_saved_card">Pay with saved card</span>
             </button>
           </div>
 
           <div id="card-form">
             <div class="card-field">
-              <label for="card-number-field-container">Card number</label>
+              <label for="card-number-field-container" data-i18n="card_number_label">Card number</label>
               <div id="card-number-field-container" class="card-field-box"></div>
             </div>
 
             <div class="card-field" id="card-expiry-field-container">
-              <label for="card-expiry-field">Expiration date</label>
+              <label for="card-expiry-field" data-i18n="expiry_label">Expiration date</label>
               <div id="card-expiry-field" class="card-field-box"></div>
             </div>
 
             <div class="card-field" id="card-cvv-field-container">
-              <label for="card-cvv-field">CVV</label>
+              <label for="card-cvv-field" data-i18n="cvv_label">CVV</label>
               <div id="card-cvv-field" class="card-field-box"></div>
             </div>
 
             <div class="card-field">
-              <label for="card-name-field-container">Name on card</label>
+              <label for="card-name-field-container" data-i18n="name_label">Name on card</label>
               <div id="card-name-field-container" class="card-field-box"></div>
             </div>
 
             <div class="form-group">
-              <label for="installments">Installments / IC2B (Installments Cost to Buyer)</label>
+              <label for="installments" data-i18n="installments_label">Installments / IC2B (Installments Cost to Buyer)</label>
               <select id="installments" class="form-control" disabled>
-                <option value="">Fill in the card to see financing options</option>
+                <option value="" data-i18n="new_card_inst_default">Fill in the card to see financing options</option>
               </select>
             </div>
 
             <div class="vault-row">
               <input id="vault" type="checkbox">
-              <label for="vault">Remember this card in Vault</label>
+              <label for="vault" data-i18n="vault_remember">Remember this card in Vault</label>
             </div>
 
-            <p class="hint">To test 3DS in Sandbox, use a PayPal 3DS test card.</p>
+            <p class="hint" data-i18n="threeds_hint">To test 3DS in Sandbox, use a PayPal 3DS test card.</p>
 
             <button id="card-field-submit-button" class="pp-button" type="button">
-              Pay now with card
+              <span data-i18n="pay_new_card">Pay now with card</span>
             </button>
           </div>
 
@@ -178,7 +192,7 @@
                 Order Payload (JSON)
               </span>
               <label class="payload-toggle-switch" title="Usar JSON personalizado para crear la orden">
-                <span>Use custom JSON</span>
+                <span data-i18n="payload_use_custom">Use custom JSON</span>
                 <input type="checkbox" id="use-custom-payload">
                 <span class="switch-slider"></span>
               </label>
@@ -192,12 +206,12 @@
           </div>
 
           <div class="payment-summary" aria-live="polite">
-            <span>Selected plan</span>
-            <strong id="summary-plan">Single payment</strong>
-            <span>Installments cost to buyer</span>
+            <span data-i18n="summary_selected_plan">Selected plan</span>
+            <strong id="summary-plan" data-i18n="single_payment">Single payment</strong>
+            <span data-i18n="summary_icb">Installments cost to buyer</span>
             <strong id="summary-fee">$0.00 MXN</strong>
             <div class="summary-total">
-              <span>Final total</span>
+              <span data-i18n="summary_final_total">Final total</span>
               <strong id="summary-total">$500.00 MXN</strong>
             </div>
           </div>
@@ -210,25 +224,25 @@
 
       <aside class="logs" aria-label="API and client logs" id="aside-logs">
         <div class="logs-header">
-          <h2>API / Client logs</h2>
+          <h2 data-i18n="logs_title">API / Client logs</h2>
           <div class="logs-header-buttons">
-            <button id="export-logs-button" type="button">Export</button>
-            <button id="clear-logs-button" type="button">Clear</button>
+            <button id="export-logs-button" type="button" data-i18n="btn_export">Export</button>
+            <button id="clear-logs-button" type="button" data-i18n="btn_clear">Clear</button>
           </div>
         </div>
 
         <!-- Filtros de la consola de logs. -->
         <div class="log-filters" id="log-filters-container">
-          <button type="button" class="filter-pill active" data-filter="all">All</button>
+          <button type="button" class="filter-pill active" data-filter="all" data-i18n="filter_all">All</button>
           <button type="button" class="filter-pill" data-filter="stc">STC</button>
           <button type="button" class="filter-pill" data-filter="fraudnet">Fraudnet</button>
           <button type="button" class="filter-pill" data-filter="threeds">3DS</button>
-          <button type="button" class="filter-pill" data-filter="orders">Orders</button>
+          <button type="button" class="filter-pill" data-filter="orders" data-i18n="filter_orders">Orders</button>
           <button type="button" class="filter-pill" data-filter="vault">Vault</button>
         </div>
 
         <div id="log-stream" class="log-stream">
-          <div class="empty-logs">PayPal API calls will appear here. Click each entry to expand request and response.</div>
+          <div class="empty-logs" data-i18n="logs_empty">PayPal API calls will appear here. Click each entry to expand request and response.</div>
         </div>
       </aside>
     </section>
@@ -240,12 +254,12 @@
   <div id="creds-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="creds-modal-title" hidden>
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="creds-modal-title">PayPal credentials</h2>
+        <h2 id="creds-modal-title" data-i18n="creds_title">PayPal credentials</h2>
         <button class="modal-close" id="creds-close" type="button" aria-label="Close">&times;</button>
       </div>
 
       <div class="modal-body">
-        <p class="modal-hint">
+        <p class="modal-hint" data-i18n="creds_hint">
           Values are saved in the server <code>.env</code>. The
           <strong>client_secret</strong> stays server-side.
         </p>
@@ -254,7 +268,7 @@
           <fieldset class="creds-block creds-shared">
             <legend>Vault</legend>
             <label>
-              <span>Customer ID</span>
+              <span data-i18n="creds_customer_id">Customer ID</span>
               <input type="text" id="cred-customer-id" autocomplete="off" spellcheck="false">
             </label>
           </fieldset>
@@ -262,11 +276,11 @@
           <fieldset class="creds-block creds-sandbox">
             <legend>Sandbox</legend>
             <label>
-              <span>Client ID</span>
+              <span data-i18n="creds_client_id">Client ID</span>
               <input type="text" id="cred-sandbox-client-id" autocomplete="off" spellcheck="false">
             </label>
             <label>
-              <span>Client Secret</span>
+              <span data-i18n="creds_client_secret">Client Secret</span>
               <div class="cred-secret-row">
                 <input type="password" id="cred-sandbox-client-secret" autocomplete="off" spellcheck="false">
                 <button type="button" class="cred-eye" data-target="cred-sandbox-client-secret" title="Show / hide secret" aria-label="Show or hide sandbox client secret">
@@ -278,7 +292,7 @@
               </div>
             </label>
             <label>
-              <span>Merchant ID</span>
+              <span data-i18n="creds_merchant_id">Merchant ID</span>
               <input type="text" id="cred-sandbox-merchant-id" autocomplete="off" spellcheck="false">
             </label>
           </fieldset>
@@ -286,11 +300,11 @@
           <fieldset class="creds-block creds-live">
             <legend>Live</legend>
             <label>
-              <span>Client ID</span>
+              <span data-i18n="creds_client_id">Client ID</span>
               <input type="text" id="cred-live-client-id" autocomplete="off" spellcheck="false">
             </label>
             <label>
-              <span>Client Secret</span>
+              <span data-i18n="creds_client_secret">Client Secret</span>
               <div class="cred-secret-row">
                 <input type="password" id="cred-live-client-secret" autocomplete="off" spellcheck="false">
                 <button type="button" class="cred-eye" data-target="cred-live-client-secret" title="Show / hide secret" aria-label="Show or hide live client secret">
@@ -302,7 +316,7 @@
               </div>
             </label>
             <label>
-              <span>Merchant ID</span>
+              <span data-i18n="creds_merchant_id">Merchant ID</span>
               <input type="text" id="cred-live-merchant-id" autocomplete="off" spellcheck="false">
             </label>
           </fieldset>
@@ -312,14 +326,14 @@
       </div>
 
       <div class="modal-foot">
-        <button class="btn-secondary" id="creds-cancel" type="button">Cancel</button>
-        <button class="btn-primary" id="creds-save" type="button">Save</button>
+        <button class="btn-secondary" id="creds-cancel" type="button" data-i18n="btn_cancel">Cancel</button>
+        <button class="btn-primary" id="creds-save" type="button" data-i18n="btn_save">Save</button>
       </div>
     </div>
   </div>
 
   <script src="/app.js" defer></script>
   <!-- Botón flotante para activar el tour guiado. -->
-  <button id="tour-trigger-btn" class="tour-trigger-btn" title="Iniciar Tour de Arquitectura">?</button>
+  <button id="tour-trigger-btn" class="tour-trigger-btn" data-i18n-title="tour_open" title="Iniciar Tour de Arquitectura">?</button>
 </body>
 </html>
