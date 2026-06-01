@@ -216,6 +216,7 @@
       justify-content: center;
       width: 38px;
       height: 38px;
+      margin: 0 !important;
       padding: 0;
       color: #fff;
       background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%);

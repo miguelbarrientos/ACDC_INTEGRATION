@@ -2142,21 +2142,57 @@
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
 
+      const margin = 18;
+      const gap = 28;
+      const tw = (tourTooltip && tourTooltip.offsetWidth) || Math.min(360, viewportWidth - margin * 2);
       const th = (tourTooltip && tourTooltip.offsetHeight) || 240;
-      let top = 0;
-      let left = 0;
+      const minLeft = margin;
+      const maxLeft = Math.max(margin, viewportWidth - tw - margin);
+      const minTop = margin;
+      const maxTop = Math.max(margin, viewportHeight - th - margin);
+      const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+      const centeredTop = clamp(rect.top + rect.height / 2 - th / 2, minTop, maxTop);
+      const centeredLeft = clamp(rect.left + rect.width / 2 - tw / 2, minLeft, maxLeft);
+      const overlapArea = (left, top) => {
+        const right = left + tw;
+        const bottom = top + th;
+        const overlapWidth = Math.max(0, Math.min(right, rect.right) - Math.max(left, rect.left));
+        const overlapHeight = Math.max(0, Math.min(bottom, rect.bottom) - Math.max(top, rect.top));
+        return overlapWidth * overlapHeight;
+      };
 
-      if (rect.bottom + th + 16 < viewportHeight) {
-        top = rect.bottom + 12;
-      } else if (rect.top - th - 16 > 0) {
-        top = rect.top - th - 12;
-      } else {
-        top = (viewportHeight - th) / 2;
-      }
-      top = Math.max(10, Math.min(top, viewportHeight - th - 10));
+      const candidates = [
+        {
+          fits: rect.right + gap + tw <= viewportWidth - margin,
+          left: rect.right + gap,
+          top: centeredTop
+        },
+        {
+          fits: rect.left - gap - tw >= margin,
+          left: rect.left - gap - tw,
+          top: centeredTop
+        },
+        {
+          fits: rect.bottom + gap + th <= viewportHeight - margin,
+          left: centeredLeft,
+          top: rect.bottom + gap
+        },
+        {
+          fits: rect.top - gap - th >= margin,
+          left: centeredLeft,
+          top: rect.top - gap - th
+        }
+      ].map((candidate) => ({
+        left: clamp(candidate.left, minLeft, maxLeft),
+        top: clamp(candidate.top, minTop, maxTop),
+        fits: candidate.fits
+      }));
 
-      left = rect.left + rect.width / 2 - 160;
-      left = Math.max(10, Math.min(left, viewportWidth - 330));
+      const preferred = candidates.find((candidate) => candidate.fits);
+      const fallback = candidates
+        .map((candidate) => ({ ...candidate, overlap: overlapArea(candidate.left, candidate.top) }))
+        .sort((a, b) => a.overlap - b.overlap)[0];
+      const { left, top } = preferred || fallback || { left: centeredLeft, top: centeredTop };
 
       tourTooltip.style.position = 'fixed';
       tourTooltip.style.top = `${top}px`;
