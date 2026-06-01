@@ -2,5 +2,6 @@
 .claude/settings.local.json
 .DS_Store
 node_modules/
+analisis.md
 PHP_sample/
 ACDC_IC2B_Server_FINAL.zip
