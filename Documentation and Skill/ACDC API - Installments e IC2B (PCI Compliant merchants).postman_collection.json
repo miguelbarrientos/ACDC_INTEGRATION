@@ -1,0 +1,912 @@
+{
+  "info": {
+    "_postman_id": "3de6d71a-f5cd-43e7-8e8e-df067871a3f0",
+    "name": "ACDC API · Installments (MSI) e IC2B (MCI) · Merchant directo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Colección de **ACDC 100 % por API** (la tarjeta viaja en el capture, sin Card Fields) con **meses sin intereses (MSI)** y **meses con intereses (MCI/IC2B)**, para un **comercio directo**: el API caller es el mismo comercio que recibe los fondos. No incluye onboarding de partners, PayPal-Auth-Assertion, partner fee ni target_subject (eso está en la colección PPCP del modelo de partners).\n\n**Antes de empezar:** no necesitas environment. La colección ya trae embebidas sus variables (pestaña *Variables* de la colección): credenciales de **sandbox** de prueba, el Merchant ID del comercio y una tarjeta de prueba MX con meses. Los scripts guardan ahí `access_token`, `order_id`, `capture_id` y los plazos. Si usas un environment con las mismas llaves, sus valores ganan sobre los de la colección.\n\n**Orden de ejecución (un checkout):**\n1. `00` token (una vez; dura ~9 h).\n2. `01` STC → genera el CMID del checkout.\n3. `02` create order.\n4. `03` (MSI) o `04` (IC2B) para consultar los meses de la tarjeta.\n5. Un capture: `05a` contado · `05b` MSI · `05c` IC2B · `05d` rechazo de prueba.\n6. `06` get order / `07` refund opcionales.\n\nCada capture necesita su propia orden: para otro cobro repite 01 → 02 → (03/04) → 05. El CMID se limpia solo al terminar un capture exitoso.\n\n**Reglas clave:**\n- **CMID**: uno por checkout (32 caracteres), el mismo en el path de STC y en `PayPal-Client-Metadata-Id` de create y capture. En producción también va en Fraudnet (`f`).\n- **PayPal-Request-Id**: uno por operación; solo se repite para reintentar la misma operación tras una respuesta incierta.\n- **MSI vs MCI/IC2B**: MSI = `total_consumer_fee` 0 (el comercio absorbe). MCI/IC2B = `total_consumer_fee` > 0 (paga el comprador) y exige `fee_reference_id` en el capture.\n- **PAN y CVV**: nunca en logs ni guardados. Esta colección es solo para sandbox."
+  },
+  "item": [
+    {
+      "name": "ACDC API · MSI e IC2B",
+      "description": "Flujo completo de un cobro con tarjeta por API: token → STC → create → financing options → capture → consulta/reembolso.",
+      "item": [
+        {
+          "name": "00 · Access token (OAuth 2.0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set(\"access_token\", r.access_token);",
+                  "console.log(\"Token OK · expira en\", r.expires_in, \"s\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v1/oauth2/token",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v1",
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Token del comercio (client_credentials) con el Client ID y Secret de las variables de la colección. Se guarda en `access_token` y se reutiliza hasta que expire (~9 h). En este modelo el API caller **es** el comercio que recibe los fondos: no hay partner, ni PayPal-Auth-Assertion, ni target_subject.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clientid}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{secret}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "01 · STC · Set Transaction Context (riesgo)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// CMID: un UUID sin guiones (32 caracteres) por checkout. El mismo va en el path de STC",
+                  "// y en el header PayPal-Client-Metadata-Id de create y capture.",
+                  "if (!pm.collectionVariables.get(\"cmid\")) {",
+                  "  const cmid = pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\");",
+                  "  pm.collectionVariables.set(\"cmid\", cmid);",
+                  "  console.log(\"CMID nuevo:\", cmid);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"STC aceptado (200)\", () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v1/risk/transaction-contexts/{{merchant_id}}/{{cmid}}",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v1",
+                "risk",
+                "transaction-contexts",
+                "{{merchant_id}}",
+                "{{cmid}}"
+              ]
+            },
+            "description": "Contexto del comprador para el motor de riesgo. Va **antes** del create order. En el path: el Merchant ID **del comercio** (`merchant_id`) y el CMID de este checkout. No es bloqueante: si falla, el cobro puede seguir, pero se pierde contexto de riesgo. `cd_string_one`: 1 confiable, 0 invitado/desconocido, 2 con antecedentes. `highrisk_txn_flag` va como número.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"additional_data\": [\n    {\n      \"key\": \"sender_account_id\",\n      \"value\": \"{{buyer_account_id}}\"\n    },\n    {\n      \"key\": \"sender_first_name\",\n      \"value\": \"{{buyer_first_name}}\"\n    },\n    {\n      \"key\": \"sender_last_name\",\n      \"value\": \"{{buyer_last_name}}\"\n    },\n    {\n      \"key\": \"sender_email\",\n      \"value\": \"{{buyer_email}}\"\n    },\n    {\n      \"key\": \"sender_phone\",\n      \"value\": \"{{buyer_phone}}\"\n    },\n    {\n      \"key\": \"sender_country_code\",\n      \"value\": \"MX\"\n    },\n    {\n      \"key\": \"sender_create_date\",\n      \"value\": \"{{buyer_create_date}}\"\n    },\n    {\n      \"key\": \"highrisk_txn_flag\",\n      \"value\": 0\n    },\n    {\n      \"key\": \"vertical\",\n      \"value\": \"Retail\"\n    },\n    {\n      \"key\": \"cd_string_one\",\n      \"value\": \"1\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 · Create order (sin payment_source)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"invoice_id\", \"INV-\" + Date.now());",
+                  "if (!pm.collectionVariables.get(\"cmid\")) console.warn(\"Falta CMID: corre primero 01 · STC\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"Orden CREATED\", () => pm.expect(r.status).to.eql(\"CREATED\"));",
+                  "pm.collectionVariables.set(\"order_id\", r.id);",
+                  "console.log(\"Order:\", r.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Client-Metadata-Id",
+                "value": "{{cmid}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Request-Id",
+                "value": "{{$guid}}",
+                "type": "text"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/checkout/orders",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "checkout",
+                "orders"
+              ]
+            },
+            "description": "Crea la orden con `intent: CAPTURE`. Para ACDC por API la tarjeta **no** va aquí: viaja en el capture (paso 05). `invoice_id` único por intento. Mismo CMID que el STC. Para cada cobro nuevo crea una orden nueva.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"intent\": \"CAPTURE\",\n  \"application_context\": {\n    \"shipping_preference\": \"NO_SHIPPING\"\n  },\n  \"payer\": {\n    \"email_address\": \"{{buyer_email}}\",\n    \"name\": {\n      \"given_name\": \"{{buyer_first_name}}\",\n      \"surname\": \"{{buyer_last_name}}\"\n    },\n    \"phone\": {\n      \"phone_number\": {\n        \"national_number\": \"{{buyer_phone}}\"\n      }\n    }\n  },\n  \"purchase_units\": [\n    {\n      \"reference_id\": \"ACDC-DEMO\",\n      \"invoice_id\": \"{{invoice_id}}\",\n      \"description\": \"Compra de prueba ACDC\",\n      \"custom_id\": \"ACDC-{{invoice_id}}\",\n      \"amount\": {\n        \"currency_code\": \"MXN\",\n        \"value\": \"{{amount}}\",\n        \"breakdown\": {\n          \"item_total\": {\n            \"currency_code\": \"MXN\",\n            \"value\": \"{{amount}}\"\n          }\n        }\n      },\n      \"items\": [\n        {\n          \"name\": \"Producto digital de prueba\",\n          \"sku\": \"SKU-001\",\n          \"category\": \"DIGITAL_GOODS\",\n          \"quantity\": \"1\",\n          \"unit_amount\": {\n            \"currency_code\": \"MXN\",\n            \"value\": \"{{amount}}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 · Credit Financing Options · MSI (meses sin intereses)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const opts = (r.financing_options || []).flatMap(o => o.qualifying_financing_options || []);",
+                  "// Sin flow_context PayPal puede omitir total_consumer_fee: se trata como 0 (MSI).",
+                  "const fee = o => parseFloat((o.total_consumer_fee && o.total_consumer_fee.value) || \"0\");",
+                  "const msi = opts.filter(o => fee(o) === 0 && o.credit_financing.term > 1);",
+                  "console.log(\"configuration_owner_account:\", r.configuration_owner_account);",
+                  "opts.forEach(o => console.log(o.credit_financing.term, \"meses ·\", o.monthly_payment && o.monthly_payment.value, \"/mes · cargo comprador\", fee(o).toFixed(2)));",
+                  "if (msi.length) {",
+                  "  const pick = msi[msi.length - 1];",
+                  "  pm.collectionVariables.set(\"msi_term\", String(pick.credit_financing.term));",
+                  "  pm.collectionVariables.set(\"msi_interval\", pick.credit_financing.interval_duration || \"P1M\");",
+                  "  console.log(\"MSI elegido para 05b:\", pick.credit_financing.term, \"meses\");",
+                  "} else console.warn(\"Sin opciones MSI para esta tarjeta/monto\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v1/credit/calculated-financing-options",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v1",
+                "credit",
+                "calculated-financing-options"
+              ]
+            },
+            "description": "Consulta los meses disponibles para la tarjeta y el monto. **Sin** `flow_context`: devuelve los planes **MSI** (Meses Sin Intereses: el comercio absorbe el costo, `total_consumer_fee = 0`). El script guarda el plazo MSI más largo en `msi_term` para el paso 05b. `configuration_owner_account` indica de qué cuenta salió la configuración (aquí, la del propio comercio).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"financing_country_code\": \"MX\",\n  \"transaction_amount\": {\n    \"value\": \"{{amount}}\",\n    \"currency_code\": \"MXN\"\n  },\n  \"funding_instrument\": {\n    \"type\": \"PAYMENT_CARD\",\n    \"payment_card\": {\n      \"number\": \"{{card_number}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 · Credit Financing Options · IC2B (meses con intereses)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.eql(200));",
+                  "const opts = (r.financing_options || []).flatMap(o => o.qualifying_financing_options || []);",
+                  "// Sin flow_context PayPal puede omitir total_consumer_fee: se trata como 0 (MSI).",
+                  "const fee = o => parseFloat((o.total_consumer_fee && o.total_consumer_fee.value) || \"0\");",
+                  "opts.forEach(o => console.log(o.credit_financing.term, \"meses ·\", fee(o) === 0 ? \"MSI\" : \"MCI/IC2B cargo \" + fee(o).toFixed(2), \"· fee_reference_id\", o.fee_reference_id || \"—\"));",
+                  "const mci = opts.filter(o => fee(o) > 0);",
+                  "if (mci.length) {",
+                  "  const pick = mci[0];",
+                  "  pm.collectionVariables.set(\"ic2b_term\", String(pick.credit_financing.term));",
+                  "  pm.collectionVariables.set(\"ic2b_interval\", pick.credit_financing.interval_duration || \"P1M\");",
+                  "  pm.collectionVariables.set(\"ic2b_fee_reference_id\", pick.fee_reference_id);",
+                  "  console.log(\"IC2B elegido para 05c:\", pick.credit_financing.term, \"meses · cargo\", pick.total_consumer_fee.value, \"· fee_reference_id\", pick.fee_reference_id);",
+                  "} else console.warn(\"Sin opciones IC2B para esta tarjeta/monto\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v1/credit/calculated-financing-options",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v1",
+                "credit",
+                "calculated-financing-options"
+              ]
+            },
+            "description": "Igual que el 03 pero **con** `flow_context.attributes: [\"FEE_POLICY_CHARGE_CONSUMER\"]`: devuelve MSI **y** los planes **MCI/IC2B** (Installments Cost To Buyer: el comprador paga un cargo, `total_consumer_fee > 0`). Cada opción trae su `fee_reference_id`, **obligatorio** en el capture de IC2B. El script guarda el primer plan MCI en `ic2b_term` e `ic2b_fee_reference_id` para el paso 05c.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"financing_country_code\": \"MX\",\n  \"flow_context\": {\n    \"attributes\": [\n      \"FEE_POLICY_CHARGE_CONSUMER\"\n    ]\n  },\n  \"transaction_amount\": {\n    \"value\": \"{{amount}}\",\n    \"currency_code\": \"MXN\"\n  },\n  \"funding_instrument\": {\n    \"type\": \"PAYMENT_CARD\",\n    \"payment_card\": {\n      \"number\": \"{{card_number}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05a · Capture con tarjeta · 1 pago",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"HTTP 201 y captura COMPLETED\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(201);",
+                  "  pm.expect(r.status).to.eql(\"COMPLETED\");",
+                  "});",
+                  "const cap = r.purchase_units && r.purchase_units[0].payments && r.purchase_units[0].payments.captures && r.purchase_units[0].payments.captures[0];",
+                  "if (cap) {",
+                  "  pm.collectionVariables.set(\"capture_id\", cap.id);",
+                  "  console.log(\"Capture:\", cap.id, cap.status, \"· processor_response:\", JSON.stringify(cap.processor_response || {}));",
+                  "}",
+                  "// Checkout terminado: el siguiente cobro usa un CMID nuevo (se genera en 01 · STC).",
+                  "pm.collectionVariables.set(\"cmid\", \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Client-Metadata-Id",
+                "value": "{{cmid}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Request-Id",
+                "value": "{{$guid}}",
+                "type": "text"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/checkout/orders/{{order_id}}/capture",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "checkout",
+                "orders",
+                "{{order_id}}",
+                "capture"
+              ]
+            },
+            "description": "Captura la orden mandando la tarjeta por API (`payment_source.card`). Sin `attributes.installments` = pago de contado. Mismo CMID que STC y create; `PayPal-Request-Id` propio (reintenta con el mismo id solo si la respuesta fue incierta). Guarda `capture_id`. Requiere una orden nueva del paso 02.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_source\": {\n    \"card\": {\n      \"number\": \"{{card_number}}\",\n      \"expiry\": \"{{card_expiry}}\",\n      \"security_code\": \"{{card_cvv}}\",\n      \"name\": \"{{card_name}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05b · Capture con tarjeta · MSI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"HTTP 201 y captura COMPLETED\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(201);",
+                  "  pm.expect(r.status).to.eql(\"COMPLETED\");",
+                  "});",
+                  "const cap = r.purchase_units && r.purchase_units[0].payments && r.purchase_units[0].payments.captures && r.purchase_units[0].payments.captures[0];",
+                  "if (cap) {",
+                  "  pm.collectionVariables.set(\"capture_id\", cap.id);",
+                  "  console.log(\"Capture:\", cap.id, cap.status, \"· processor_response:\", JSON.stringify(cap.processor_response || {}));",
+                  "}",
+                  "// Checkout terminado: el siguiente cobro usa un CMID nuevo (se genera en 01 · STC).",
+                  "pm.collectionVariables.set(\"cmid\", \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Client-Metadata-Id",
+                "value": "{{cmid}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Request-Id",
+                "value": "{{$guid}}",
+                "type": "text"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/checkout/orders/{{order_id}}/capture",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "checkout",
+                "orders",
+                "{{order_id}}",
+                "capture"
+              ]
+            },
+            "description": "Capture con meses sin intereses: `attributes.installments` con `term` y `interval_duration` de una opción MSI del paso 03. Requiere una orden nueva (02) y haber corrido 03.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_source\": {\n    \"card\": {\n      \"number\": \"{{card_number}}\",\n      \"expiry\": \"{{card_expiry}}\",\n      \"security_code\": \"{{card_cvv}}\",\n      \"name\": \"{{card_name}}\",\n      \"attributes\": {\n        \"installments\": {\n          \"term\": {{msi_term}},\n          \"interval_duration\": \"{{msi_interval}}\"\n        }\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05c · Capture con tarjeta · IC2B (MCI)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"HTTP 201 y captura COMPLETED\", () => {",
+                  "  pm.expect(pm.response.code).to.eql(201);",
+                  "  pm.expect(r.status).to.eql(\"COMPLETED\");",
+                  "});",
+                  "const cap = r.purchase_units && r.purchase_units[0].payments && r.purchase_units[0].payments.captures && r.purchase_units[0].payments.captures[0];",
+                  "if (cap) {",
+                  "  pm.collectionVariables.set(\"capture_id\", cap.id);",
+                  "  console.log(\"Capture:\", cap.id, cap.status, \"· processor_response:\", JSON.stringify(cap.processor_response || {}));",
+                  "}",
+                  "// Checkout terminado: el siguiente cobro usa un CMID nuevo (se genera en 01 · STC).",
+                  "pm.collectionVariables.set(\"cmid\", \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Client-Metadata-Id",
+                "value": "{{cmid}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Request-Id",
+                "value": "{{$guid}}",
+                "type": "text"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/checkout/orders/{{order_id}}/capture",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "checkout",
+                "orders",
+                "{{order_id}}",
+                "capture"
+              ]
+            },
+            "description": "Capture con meses con intereses (IC2B): igual que MSI pero con el `fee_reference_id` de la opción elegida en el paso 04 (obligatorio). El comprador paga el monto de la orden más el cargo de financiamiento. Requiere una orden nueva (02) y haber corrido 04.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_source\": {\n    \"card\": {\n      \"number\": \"{{card_number}}\",\n      \"expiry\": \"{{card_expiry}}\",\n      \"security_code\": \"{{card_cvv}}\",\n      \"name\": \"{{card_name}}\",\n      \"attributes\": {\n        \"installments\": {\n          \"term\": {{ic2b_term}},\n          \"interval_duration\": \"{{ic2b_interval}}\",\n          \"fee_reference_id\": \"{{ic2b_fee_reference_id}}\"\n        }\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05d · Capture rechazada (prueba negativa con mock)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rechazo esperado (422)\", () => pm.expect(pm.response.code).to.eql(422));",
+                  "const r = pm.response.json();",
+                  "console.log(\"issue:\", r.details && r.details[0] && r.details[0].issue, \"· debug_id:\", r.debug_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Client-Metadata-Id",
+                "value": "{{cmid}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Request-Id",
+                "value": "{{$guid}}",
+                "type": "text"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Mock-Response",
+                "value": "{\"mock_application_codes\":\"INSTRUMENT_DECLINED\"}",
+                "type": "text",
+                "disabled": false
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/checkout/orders/{{order_id}}/capture",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "checkout",
+                "orders",
+                "{{order_id}}",
+                "capture"
+              ]
+            },
+            "description": "Prueba negativa: el header `PayPal-Mock-Response` (activo) con `{\"mock_application_codes\":\"INSTRUMENT_DECLINED\"}` hace que sandbox responda 422 `INSTRUMENT_DECLINED`. Puedes cambiarlo por `TRANSACTION_REFUSED` o `PAYER_CANNOT_PAY`. Ese header solo funciona en sandbox; nunca lo mandes en producción. Reintento: mismo CMID y nuevo `PayPal-Request-Id`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_source\": {\n    \"card\": {\n      \"number\": \"{{card_number}}\",\n      \"expiry\": \"{{card_expiry}}\",\n      \"security_code\": \"{{card_cvv}}\",\n      \"name\": \"{{card_name}}\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 · Get order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "console.log(\"Order\", r.id, \"status\", r.status);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/checkout/orders/{{order_id}}",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "checkout",
+                "orders",
+                "{{order_id}}"
+              ]
+            },
+            "description": "Consulta el estado de la orden. Úsalo antes de reintentar si un create o capture tuvo respuesta incierta (timeout, 5xx)."
+          },
+          "response": []
+        },
+        {
+          "name": "07 · Refund (total o parcial)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "pm.test(\"Reembolso creado\", () => pm.expect([200,201]).to.include(pm.response.code));",
+                  "console.log(\"Refund\", r.id, r.status);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "PayPal-Request-Id",
+                "value": "{{$guid}}",
+                "type": "text"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "https://{{sandbox}}/v2/payments/captures/{{capture_id}}/refund",
+              "protocol": "https",
+              "host": [
+                "{{sandbox}}"
+              ],
+              "path": [
+                "v2",
+                "payments",
+                "captures",
+                "{{capture_id}}",
+                "refund"
+              ]
+            },
+            "description": "Reembolsa sobre el `capture_id` guardado por el capture. Con `amount` = parcial; sin body = total. `PayPal-Request-Id` propio para no duplicar si hay que reintentar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": {\n    \"value\": \"10.00\",\n    \"currency_code\": \"MXN\"\n  },\n  \"note_to_payer\": \"Reembolso de prueba\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "key": "sandbox",
+      "value": "api-m.sandbox.paypal.com",
+      "type": "string"
+    },
+    {
+      "key": "clientid",
+      "value": "AetBG_tJkcdYQ8tzjbBSTeSXUC4TpV8wDjIhEcdeIprHKMa4daLFsraioWHNMZQ8qsTj6H_Bao1_BRF6",
+      "type": "string"
+    },
+    {
+      "key": "secret",
+      "value": "EEpDEyOsZf98F_dd-brLGIkSSoeo6VfYzWXvYu-IEXwqrMlugzcvGcWVTEbJURLKYJF3BPvORTyvxHq0",
+      "type": "string"
+    },
+    {
+      "key": "merchant_id",
+      "value": "MT2QBNUCPD57L",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cmid",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "capture_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoice_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "amount",
+      "value": "3000.00",
+      "type": "string"
+    },
+    {
+      "key": "card_number",
+      "value": "4772129056533503",
+      "type": "string"
+    },
+    {
+      "key": "card_expiry",
+      "value": "2029-12",
+      "type": "string"
+    },
+    {
+      "key": "card_cvv",
+      "value": "123",
+      "type": "string"
+    },
+    {
+      "key": "card_name",
+      "value": "JUAN PEREZ",
+      "type": "string"
+    },
+    {
+      "key": "msi_term",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "msi_interval",
+      "value": "P1M",
+      "type": "string"
+    },
+    {
+      "key": "ic2b_term",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ic2b_interval",
+      "value": "P1M",
+      "type": "string"
+    },
+    {
+      "key": "ic2b_fee_reference_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "buyer_account_id",
+      "value": "buyer-0001",
+      "type": "string"
+    },
+    {
+      "key": "buyer_first_name",
+      "value": "Juan",
+      "type": "string"
+    },
+    {
+      "key": "buyer_last_name",
+      "value": "Pérez",
+      "type": "string"
+    },
+    {
+      "key": "buyer_email",
+      "value": "juan.perez@example.com",
+      "type": "string"
+    },
+    {
+      "key": "buyer_phone",
+      "value": "5512345678",
+      "type": "string"
+    },
+    {
+      "key": "buyer_create_date",
+      "value": "2024-01-15T10:00:00-06:00",
+      "type": "string"
+    }
+  ]
+}
